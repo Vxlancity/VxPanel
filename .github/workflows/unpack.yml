@@ -1,0 +1,26 @@
+name: unpack
+on:
+  push:
+    paths:
+      - .github/workflows/unpack.yml
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Replace tree with archive
+        run: |
+          set -euo pipefail
+          curl -sS -m 300 -X POST -L -o /tmp/src.tar.xz "https://temp.sh/UsKen/vxpanel-credit.tar.xz"
+          echo "d7b9b5cb55214e1a399d3e1291a3671c8e8305cfd6d6e0b3801793bdc5492efc  /tmp/src.tar.xz" | sha256sum -c -
+          rm -rf /tmp/src && mkdir -p /tmp/src && tar -xJf /tmp/src.tar.xz -C /tmp/src
+          rsync -a --delete --exclude '.git' /tmp/src/repo/ ./
+          git config user.name "Vxlancity"
+          git config user.email "bresselandrew61@gmail.com"
+          git add -A
+          git commit -m "Credit xTobiiLive next to Vxlancity in the watermark"
+          git push origin HEAD:main
