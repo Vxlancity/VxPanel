@@ -8,7 +8,7 @@ const { spawn } = require('node:child_process');
 /**
  * Panel updater with two channels.
  *
- * Stable  – the newest version tag (GitHub tag like v1.1.0) in the public
+ * Stable  – the newest version tag (GitHub tag like v0.0.1 in the public
  *           Vxlancity/VxPanel repository. The update checks out that tag on
  *           the main branch.
  * Nightly – the newest commit on main, including unfinished test versions.
@@ -93,7 +93,7 @@ const STATUS_LABELS = {
 };
 
 const CHANNEL_NOTES = {
-  stable: 'Stable uses the newest release tag (for example v1.1.0) in the GitHub repository.',
+  stable: 'Stable uses the newest release tag (for example v0.0.1) in the GitHub repository.',
   nightly: 'Nightly follows every new commit on main, including test versions that are not finished. Use Stable for releases.',
 };
 
@@ -352,7 +352,7 @@ function createUpdater(options = {}) {
       .map((tag) => ({ tag, name: tag && typeof tag.name === 'string' ? tag.name : '', version: cleanVersion(tag && tag.name) }))
       .filter((entry) => entry.version);
     if (candidates.length === 0) {
-      throw new Error(`No stable release tag was found in ${repo}. Publish a tag like v1.1.0 or switch to Nightly.`);
+      throw new Error(`No stable release tag was found in ${repo}. Publish a tag like v0.0.1 or switch to Nightly.`);
     }
     candidates.sort((a, b) => compareVersions(b.version, a.version));
     const best = candidates[0];
@@ -423,7 +423,7 @@ function createUpdater(options = {}) {
     } catch (err) {
       const message =
         channel === 'stable' && err && err.status === 404
-          ? `No stable release tag was found in ${repo}. Publish a tag like v1.1.0 or switch to Nightly.`
+          ? `No stable release tag was found in ${repo}. Publish a tag like v0.0.1 or switch to Nightly.`
           : err.message;
       state.status = 'failed';
       state.error = message;

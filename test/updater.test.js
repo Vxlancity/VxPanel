@@ -23,8 +23,8 @@ const ROOT = path.resolve(__dirname, '..');
  * newest commit (nightly). Set `fail` to a status code or 'network' to test errors.
  */
 function githubFake(spec = {}) {
-  const tags = spec.tags || [{ name: 'v1.2.0', commit: { sha: 'abc1234def5678901234567890abcdef12345678' } }];
-  const mainVersion = spec.mainVersion || '1.2.0';
+  const tags = spec.tags || [{ name: 'v0.0.2', commit: { sha: 'abc1234def5678901234567890abcdef12345678' } }];
+  const mainVersion = spec.mainVersion || '0.0.2';
   const mainCommit = spec.mainCommit || { sha: 'def5678abc1234567890abcdef12345678abc123', commit: { committer: { date: '2026-12-22T09:00:00Z' } } };
   const tagDates = spec.tagDates || { abc1234def5678901234567890abcdef12345678: '2026-12-20T10:00:00Z' };
   const calls = [];
@@ -67,7 +67,7 @@ function fakeRunner(overrides = {}) {
   return run;
 }
 
-function makeRoot({ version = '1.1.0' } = {}) {
+function makeRoot({ version = '0.0.1' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vxpanel-update-'));
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'vxpanel', version }, null, 2));
   fs.mkdirSync(path.join(dir, 'data'));
@@ -97,92 +97,106 @@ async function waitFor(check, timeoutMs = 3000) {
   return false;
 }
 
-test('version comparison handles ordering, prefixes, prereleases and bad input', () => {
-  assert.deepEqual(parseVersion('v1.2.3'), { major: 1, minor: 2, patch: 3, prerelease: '' });
-  assert.deepEqual(parseVersion('1.2.3-beta.1'), { major: 1, minor: 2, patch: 3, prerelease: 'beta.1' });
+
+test('version comparison handles 0.0.x ordering, prefixes, prereleases and bad input', () => {
+  assert.deepEqual(parseVersion('v0.0.1'), { major: 0, minor: 0, patch: 1, prerelease: '' });
+  assert.deepEqual(parseVersion('0.0.10'), { major: 0, minor: 0, patch: 10, prerelease: '' });
+  assert.deepEqual(parseVersion('0.0.2-beta.1'), { major: 0, minor: 0, patch: 2, prerelease: 'beta.1' });
   assert.equal(parseVersion('1.2'), null);
   assert.equal(parseVersion('latest'), null);
   assert.equal(parseVersion(null), null);
 
-  assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
-  assert.equal(compareVersions('v1.0.0', '1.0.0'), 0);
-  assert.equal(compareVersions('0.2.0', '0.10.0'), -1);
-  assert.equal(compareVersions('1.0.10', '1.0.9'), 1);
-  assert.equal(compareVersions('1.1.0', '1.0.9'), 1);
-  assert.equal(compareVersions('2.0.0', '1.9.9'), 1);
-  assert.equal(compareVersions('1.0.0-beta', '1.0.0'), -1);
-  assert.equal(compareVersions('1.0.0', '1.0.0-beta'), 1);
-  assert.equal(compareVersions('nope', '1.0.0'), null);
+  // The 0.0.x scheme compares numbers, not text: 0.0.10 is newer than 0.0.9.
+  assert.equal(compareVersions('0.0.10', '0.0.9'), 1);
+  assert.equal(compareVersions('0.0.9', '0.0.10'), -1);
+  assert.equal(compareVersions('0.0.1', '0.0.1'), 0);
+  assert.equal(compareVersions('v0.0.1', '0.0.1'), 0);
+  assert.equal(compareVersions('0.0.1', '0.0.2'), -1);
+  assert.equal(compareVersions('0.0.2', '0.0.10'), -1);
+  assert.equal(compareVersions('0.0.10', '0.0.11'), -1);
+  assert.equal(compareVersions('0.0.1', '0.0.0'), 1);
+  assert.equal(compareVersions('0.1.0', '0.0.99'), 1);
+  assert.equal(compareVersions('1.0.0', '0.0.10'), 1);
+  assert.equal(compareVersions('0.0.2-beta', '0.0.2'), -1);
+  assert.equal(compareVersions('0.0.2', '0.0.2-beta'), 1);
+  assert.equal(compareVersions('nope', '0.0.1'), null);
 
-  assert.equal(isNewer('1.1.0', '1.0.0'), true);
-  assert.equal(isNewer('1.0.0', '1.0.0'), false);
-  assert.equal(isNewer('0.9.0', '1.0.0'), false);
-  assert.equal(isNewer('bad', '1.0.0'), null);
+  assert.equal(isNewer('0.0.2', '0.0.1'), true);
+  assert.equal(isNewer('0.0.10', '0.0.9'), true);
+  assert.equal(isNewer('0.0.1', '0.0.1'), false);
+  assert.equal(isNewer('0.0.9', '0.0.10'), false);
+  assert.equal(isNewer('0.0.1', '0.0.2'), false);
+  assert.equal(isNewer('bad', '0.0.1'), null);
 
   assert.equal(normalizeChannel('nightly'), 'nightly');
   assert.equal(normalizeChannel('Stable'), 'stable');
   assert.equal(normalizeChannel('beta'), 'stable');
   assert.equal(normalizeChannel(undefined), 'stable');
 
+  // The panel follows the 0.0.x scheme: the repo version is 0.0.1.
   const pkg = require('../package.json');
+  const lock = require('../package-lock.json');
   assert.equal(readLocalVersion(ROOT), pkg.version);
-  assert.equal(pkg.version, '1.1.0', 'the panel version is 1.1.0');
-  assert.equal(require('../package-lock.json').version, '1.1.0', 'the lockfile carries the same version');
+  assert.equal(pkg.version, '0.0.1', 'the panel version is 0.0.1');
+  assert.equal(lock.version, '0.0.1', 'the lockfile carries the same version');
+  assert.equal(lock.packages[''].version, '0.0.1', 'the lockfile root package carries the same version');
+  assert.match(pkg.version, /^0\.0\.\d+$/, 'versions use the 0.0.x scheme');
   assert.equal(readLocalVersion(path.join(ROOT, 'does-not-exist')), null);
 });
 
 test('Stable channel reads the newest release tag and reports honestly', async () => {
-  const root = makeRoot({ version: '1.1.0' });
+  const root = makeRoot({ version: '0.0.1' });
   const fake = githubFake({
     tags: [
       { name: 'latest', commit: { sha: 'notsemver' } },
-      { name: 'v1.0.0', commit: { sha: 'oldtag000111222333444555' } },
-      { name: 'v1.2.0', commit: { sha: 'abc1234def5678901234567890abcdef12345678' } },
-      { name: 'v1.1.5', commit: { sha: 'midTag000111222333444' } },
+      { name: 'v0.0.1', commit: { sha: 'oldtag000111222333444555' } },
+      { name: 'v0.0.2', commit: { sha: 'smalltag000111222333444' } },
+      { name: 'v0.0.9', commit: { sha: 'midTag000111222333444' } },
+      { name: 'v0.0.10', commit: { sha: 'abc1234def5678901234567890abcdef12345678' } },
     ],
     tagDates: { abc1234def5678901234567890abcdef12345678: '2026-12-20T10:00:00Z' },
   });
-  const updater = createUpdater({ root, version: '1.1.0', channel: 'stable', fetchImpl: fake, run: fakeRunner(cleanRepo) });
+  const updater = createUpdater({ root, version: '0.0.1', channel: 'stable', fetchImpl: fake, run: fakeRunner(cleanRepo) });
   const res = await updater.check();
   assert.equal(res.ok, true);
   const s = updater.snapshot();
   assert.equal(s.status, 'idle');
   assert.equal(s.channel, 'stable');
   assert.equal(s.checkedChannel, 'stable');
-  assert.equal(s.latestVersion, '1.2.0', 'highest version tag wins, not the first list entry');
-  assert.equal(s.releaseTag, 'v1.2.0');
+  assert.equal(s.latestVersion, '0.0.10', 'highest version tag wins: 0.0.10 beats 0.0.9 and the first list entry');
+  assert.equal(s.releaseTag, 'v0.0.10');
   assert.equal(s.releaseCommit, 'abc1234');
   assert.equal(s.releaseDate, '2026-12-20T10:00:00Z');
   assert.equal(s.updateAvailable, true);
-  assert.match(s.log, /Checked GitHub \(Stable\): installed v1\.1\.0, newest tag v1\.2\.0 \(v1\.2\.0, commit abc1234\)/);
+  assert.match(s.log, /Checked GitHub \(Stable\): installed v0\.0\.1, newest tag v0\.0\.10 \(v0\.0\.10, commit abc1234\)/);
   const d = describeState(s);
   assert.equal(d.channelLabel, 'Stable');
   assert.equal(d.channel, 'stable');
   assert.equal(d.canApply, true);
   assert.equal(d.tone, 'accent');
-  assert.match(d.message, /Update available on Stable: v1\.2\.0 \(commit abc1234, 20 Dec 2026\) is newer than the installed v1\.1\.0/);
+  assert.match(d.message, /Update available on Stable: v0\.0\.10 \(commit abc1234, 20 Dec 2026\) is newer than the installed v0\.0\.1/);
   assert.match(d.channelNote, /release tag/);
 
-  const same = createUpdater({ root, version: '1.2.0', channel: 'stable', fetchImpl: fake, run: fakeRunner(cleanRepo) });
+  const same = createUpdater({ root, version: '0.0.10', channel: 'stable', fetchImpl: fake, run: fakeRunner(cleanRepo) });
   await same.check();
   assert.equal(same.snapshot().updateAvailable, true, 'same version but a different commit than the local checkout is still an update');
   const sameCommit = createUpdater({
     root,
-    version: '1.2.0',
+    version: '0.0.10',
     channel: 'stable',
     fetchImpl: fake,
     run: fakeRunner({ ...cleanRepo, 'rev-parse HEAD': { code: 0, stdout: 'abc1234def5678901234567890abcdef12345678\n' } }),
   });
   await sameCommit.check();
   assert.equal(sameCommit.snapshot().updateAvailable, false);
-  assert.match(describeState(sameCommit.snapshot()).message, /newest Stable version\. Installed and newest are both v1\.2\.0/);
+  assert.match(describeState(sameCommit.snapshot()).message, /newest Stable version\. Installed and newest are both v0\.0\.10/);
 
-  const ahead = createUpdater({ root, version: '1.9.0', channel: 'stable', fetchImpl: fake, run: fakeRunner(cleanRepo) });
+  const ahead = createUpdater({ root, version: '0.0.99', channel: 'stable', fetchImpl: fake, run: fakeRunner(cleanRepo) });
   await ahead.check();
   assert.equal(ahead.snapshot().updateAvailable, false);
-  assert.match(describeState(ahead.snapshot()).message, /Installed v1\.9\.0, newest on GitHub v1\.2\.0/);
+  assert.match(describeState(ahead.snapshot()).message, /Installed v0\.0\.99, newest on GitHub v0\.0\.10/);
 
-  const noTags = createUpdater({ root, version: '1.1.0', channel: 'stable', fetchImpl: githubFake({ tags: [{ name: 'beta', commit: { sha: 'x' } }] }), run: fakeRunner(cleanRepo) });
+  const noTags = createUpdater({ root, version: '0.0.1', channel: 'stable', fetchImpl: githubFake({ tags: [{ name: 'beta', commit: { sha: 'x' } }] }), run: fakeRunner(cleanRepo) });
   const noTagsRes = await noTags.check();
   assert.equal(noTagsRes.ok, false);
   assert.equal(noTags.snapshot().status, 'failed');
@@ -190,12 +204,12 @@ test('Stable channel reads the newest release tag and reports honestly', async (
   assert.equal(noTags.snapshot().updateAvailable, null);
   assert.equal(describeState(noTags.snapshot()).canApply, false);
 
-  const offline = createUpdater({ root, version: '1.1.0', channel: 'stable', fetchImpl: githubFake({ fail: 'network' }), run: fakeRunner(cleanRepo) });
+  const offline = createUpdater({ root, version: '0.0.1', channel: 'stable', fetchImpl: githubFake({ fail: 'network' }), run: fakeRunner(cleanRepo) });
   await offline.check();
   assert.equal(offline.snapshot().status, 'failed');
   assert.match(offline.snapshot().error, /Could not reach GitHub/);
 
-  const limited = createUpdater({ root, version: '1.1.0', channel: 'stable', fetchImpl: githubFake({ fail: 403 }), run: fakeRunner(cleanRepo) });
+  const limited = createUpdater({ root, version: '0.0.1', channel: 'stable', fetchImpl: githubFake({ fail: 403 }), run: fakeRunner(cleanRepo) });
   await limited.check();
   assert.equal(limited.snapshot().status, 'failed');
   assert.match(limited.snapshot().error, /rate limit/i);
@@ -204,57 +218,57 @@ test('Stable channel reads the newest release tag and reports honestly', async (
 });
 
 test('Nightly channel reads the newest commit on main and warns about test versions', async () => {
-  const root = makeRoot({ version: '1.1.0' });
+  const root = makeRoot({ version: '0.0.1' });
 
-  const newer = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake({ mainVersion: '1.3.0' }), run: fakeRunner(cleanRepo) });
+  const newer = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake({ mainVersion: '0.0.3' }), run: fakeRunner(cleanRepo) });
   await newer.check();
   const s = newer.snapshot();
   assert.equal(s.channel, 'nightly');
-  assert.equal(s.latestVersion, '1.3.0');
+  assert.equal(s.latestVersion, '0.0.3');
   assert.equal(s.releaseCommit, 'def5678');
   assert.equal(s.releaseDate, '2026-12-22T09:00:00Z');
   assert.equal(s.releaseTag, null);
   assert.equal(s.localCommit, '1111111');
   assert.equal(s.updateAvailable, true);
-  assert.match(s.log, /Checked GitHub \(Nightly\): installed v1\.1\.0 \(commit 1111111\), newest main v1\.3\.0 \(commit def5678\)/);
+  assert.match(s.log, /Checked GitHub \(Nightly\): installed v0\.0\.1 \(commit 1111111\), newest main v0\.0\.3 \(commit def5678\)/);
   const d = describeState(s);
   assert.equal(d.channelLabel, 'Nightly');
   assert.equal(d.tone, 'accent');
   assert.equal(d.canApply, true);
-  assert.match(d.message, /Update available on Nightly: v1\.3\.0 \(commit def5678, 22 Dec 2026\)/);
+  assert.match(d.message, /Update available on Nightly: v0\.0\.3 \(commit def5678, 22 Dec 2026\)/);
   assert.match(d.channelNote, /including test versions that are not finished/);
 
   // Same version, new commit on main: Nightly still offers the update.
-  const newCommit = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake({ mainVersion: '1.1.0' }), run: fakeRunner(cleanRepo) });
+  const newCommit = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake({ mainVersion: '0.0.1' }), run: fakeRunner(cleanRepo) });
   await newCommit.check();
   assert.equal(newCommit.snapshot().updateAvailable, true, 'every new commit counts on Nightly');
-  assert.match(describeState(newCommit.snapshot()).message, /Update available on Nightly: v1\.1\.0 \(commit def5678/);
+  assert.match(describeState(newCommit.snapshot()).message, /Update available on Nightly: v0\.0\.1 \(commit def5678/);
 
   // Same version and same commit: up to date.
   const sameCommit = createUpdater({
     root,
-    version: '1.1.0',
+    version: '0.0.1',
     channel: 'nightly',
-    fetchImpl: githubFake({ mainVersion: '1.1.0', mainCommit: { sha: '1111111aaaa2222bbbb3333cccc4444dddd5555', commit: { committer: { date: '2026-12-22T09:00:00Z' } } } }),
+    fetchImpl: githubFake({ mainVersion: '0.0.1', mainCommit: { sha: '1111111aaaa2222bbbb3333cccc4444dddd5555', commit: { committer: { date: '2026-12-22T09:00:00Z' } } } }),
     run: fakeRunner(cleanRepo),
   });
   await sameCommit.check();
   assert.equal(sameCommit.snapshot().updateAvailable, false);
-  assert.match(describeState(sameCommit.snapshot()).message, /newest Nightly version\. Installed and newest are both v1\.1\.0 \(commit 1111111\)/);
+  assert.match(describeState(sameCommit.snapshot()).message, /newest Nightly version\. Installed and newest are both v0\.0\.1 \(commit 1111111\)/);
 
   // Without a git checkout the version alone decides.
   const noGit = createUpdater({
     root,
-    version: '1.1.0',
+    version: '0.0.1',
     channel: 'nightly',
-    fetchImpl: githubFake({ mainVersion: '1.1.0' }),
+    fetchImpl: githubFake({ mainVersion: '0.0.1' }),
     run: fakeRunner({ ...cleanRepo, 'rev-parse HEAD': { code: 128, stdout: '', stderr: 'fatal: not a git repository' } }),
   });
   await noGit.check();
   assert.equal(noGit.snapshot().localCommit, null);
   assert.equal(noGit.snapshot().updateAvailable, false);
 
-  const broken = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake({ mainVersion: 'not-a-version' }), run: fakeRunner(cleanRepo) });
+  const broken = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake({ mainVersion: 'not-a-version' }), run: fakeRunner(cleanRepo) });
   await broken.check();
   assert.equal(broken.snapshot().status, 'failed');
   assert.match(broken.snapshot().error, /without a valid version/);
@@ -263,8 +277,8 @@ test('Nightly channel reads the newest commit on main and warns about test versi
 });
 
 test('channel switch keeps the choice, drops old results and is shown in the status text', async () => {
-  const root = makeRoot({ version: '1.1.0' });
-  const updater = createUpdater({ root, version: '1.1.0', fetchImpl: githubFake(), run: fakeRunner(cleanRepo) });
+  const root = makeRoot({ version: '0.0.1' });
+  const updater = createUpdater({ root, version: '0.0.1', fetchImpl: githubFake(), run: fakeRunner(cleanRepo) });
   assert.equal(updater.snapshot().channel, 'stable');
   await updater.check();
   assert.equal(updater.snapshot().updateAvailable, true);
@@ -291,14 +305,14 @@ test('channel switch keeps the choice, drops old results and is shown in the sta
 });
 
 test('Stable update checks out the release tag on main, installs deps and keeps secrets and data', async () => {
-  const root = makeRoot({ version: '1.1.0' });
+  const root = makeRoot({ version: '0.0.1' });
   let updater = null;
   const statusDuring = {};
   const run = fakeRunner({
     ...cleanRepo,
     'git checkout': () => {
       statusDuring.checkout = updater.snapshot().status;
-      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'vxpanel', version: '1.2.0' }));
+      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'vxpanel', version: '0.0.2' }));
       return { code: 0, stdout: 'Switched to a new branch main\n', stderr: '' };
     },
     'npm install': () => {
@@ -308,7 +322,7 @@ test('Stable update checks out the release tag on main, installs deps and keeps 
   });
   updater = createUpdater({
     root,
-    version: '1.1.0',
+    version: '0.0.1',
     channel: 'stable',
     fetchImpl: githubFake(),
     run,
@@ -319,38 +333,38 @@ test('Stable update checks out the release tag on main, installs deps and keeps 
   assert.equal(result.ok, true);
   const s = updater.snapshot();
   assert.equal(s.status, 'done');
-  assert.equal(s.currentVersion, '1.2.0');
+  assert.equal(s.currentVersion, '0.0.2');
   assert.equal(s.error, null);
   assert.equal(s.restartRequired, true);
   assert.equal(s.restartCommand, 'sudo systemctl restart vxpanel');
   assert.equal(s.previousCommit, '1111111');
   assert.equal(statusDuring.checkout, 'downloading');
   assert.equal(statusDuring.install, 'installing');
-  assert.match(s.log, /Update started \(Stable tag v1\.2\.0\): v1\.1\.0 → v1\.2\.0\./);
+  assert.match(s.log, /Update started \(Stable tag v0\.0\.2\): v0\.0\.1 → v0\.0\.2\./);
   assert.match(s.log, /git fetch --prune --tags origin/);
-  assert.match(s.log, /git checkout -B main refs\/tags\/v1\.2\.0/);
+  assert.match(s.log, /git checkout -B main refs\/tags\/v0\.0\.2/);
   assert.match(s.log, /Roll back with: git -C ".*" checkout -B main 1111111aaaa2222bbbb3333cccc4444dddd5555/);
-  assert.match(s.log, /Installed v1\.2\.0 from the Stable tag v1\.2\.0/);
+  assert.match(s.log, /Installed v0\.0\.2 from the Stable tag v0\.0\.2/);
   assert.match(s.log, /Restart required: sudo systemctl restart vxpanel/);
   assert.equal(run.calls.some((c) => c.includes('git pull')), false, 'Stable checks out the tag instead of pulling main');
   assert.equal(fs.readFileSync(path.join(root, '.env'), 'utf8'), 'SESSION_SECRET=keep-me\n');
   assert.equal(fs.readFileSync(path.join(root, 'data', 'db.json'), 'utf8'), '{"users":[]}');
   const d = describeState(s);
   assert.equal(d.statusLabel, 'Done');
-  assert.equal(d.message, 'Update installed from the Stable channel. Restart the panel to load v1.2.0.');
+  assert.equal(d.message, 'Update installed from the Stable channel. Restart the panel to load v0.0.2.');
   assert.equal(d.canApply, false);
   fs.rmSync(root, { recursive: true, force: true });
 });
 
 test('Nightly update fast-forwards main, keeps the previous commit and asks for a restart', async () => {
-  const root = makeRoot({ version: '1.1.0' });
+  const root = makeRoot({ version: '0.0.1' });
   let updater = null;
   const statusDuring = {};
   const run = fakeRunner({
     ...cleanRepo,
     'git pull': () => {
       statusDuring.pull = updater.snapshot().status;
-      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'vxpanel', version: '1.3.0' }));
+      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'vxpanel', version: '0.0.3' }));
       return { code: 0, stdout: 'Fast-forward\n', stderr: '' };
     },
     'npm install': () => {
@@ -358,22 +372,22 @@ test('Nightly update fast-forwards main, keeps the previous commit and asks for 
       return { code: 0, stdout: 'added 1 package', stderr: '' };
     },
   });
-  updater = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake({ mainVersion: '1.3.0' }), run });
+  updater = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake({ mainVersion: '0.0.3' }), run });
   await updater.check();
   const result = await updater.apply();
   assert.equal(result.ok, true);
   const s = updater.snapshot();
   assert.equal(s.status, 'done');
-  assert.equal(s.currentVersion, '1.3.0');
+  assert.equal(s.currentVersion, '0.0.3');
   assert.equal(s.channel, 'nightly');
   assert.equal(s.restartRequired, true);
   assert.equal(s.previousCommit, '1111111');
   assert.equal(statusDuring.pull, 'downloading');
   assert.equal(statusDuring.install, 'installing');
-  assert.match(s.log, /Update started \(Nightly\): v1\.1\.0 → v1\.3\.0\./);
+  assert.match(s.log, /Update started \(Nightly\): v0\.0\.1 → v0\.0\.3\./);
   assert.match(s.log, /git fetch --prune origin main/);
   assert.match(s.log, /git pull --ff-only origin main/);
-  assert.match(s.log, /Installed v1\.3\.0 from main \(Nightly\)/);
+  assert.match(s.log, /Installed v0\.0\.3 from main \(Nightly\)/);
   assert.equal(run.calls.some((c) => c.includes('git checkout')), false, 'Nightly does not check out tags');
   const joined = run.calls.join('\n');
   assert.match(joined, /npm install --omit=dev --no-audit --no-fund/);
@@ -381,15 +395,15 @@ test('Nightly update fast-forwards main, keeps the previous commit and asks for 
   assert.equal(fs.readFileSync(path.join(root, 'data', 'db.json'), 'utf8'), '{"users":[]}');
   const d = describeState(s);
   assert.equal(d.restartRequired, true);
-  assert.equal(d.message, 'Update installed from the Nightly channel. Restart the panel to load v1.3.0.');
+  assert.equal(d.message, 'Update installed from the Nightly channel. Restart the panel to load v0.0.3.');
   fs.rmSync(root, { recursive: true, force: true });
 });
 
 test('update refuses to run on local changes, a missing git checkout or a wrong branch', async () => {
-  const root = makeRoot({ version: '1.1.0' });
+  const root = makeRoot({ version: '0.0.1' });
 
   const dirtyRun = fakeRunner({ ...cleanRepo, 'status --porcelain': { code: 0, stdout: ' M src/app.js\n M README.md\n' } });
-  const dirty = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake(), run: dirtyRun });
+  const dirty = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake(), run: dirtyRun });
   await dirty.check();
   const resDirty = await dirty.apply();
   assert.equal(resDirty.ok, false);
@@ -401,7 +415,7 @@ test('update refuses to run on local changes, a missing git checkout or a wrong 
   assert.equal(describeState(dirty.snapshot()).tone, 'danger');
 
   const nogitRun = fakeRunner({ ...cleanRepo, '--is-inside-work-tree': { code: 128, stdout: '', stderr: 'fatal: not a git repository' } });
-  const nogit = createUpdater({ root, version: '1.1.0', channel: 'stable', fetchImpl: githubFake(), run: nogitRun });
+  const nogit = createUpdater({ root, version: '0.0.1', channel: 'stable', fetchImpl: githubFake(), run: nogitRun });
   await nogit.check();
   await nogit.apply();
   assert.equal(nogit.snapshot().status, 'failed');
@@ -409,7 +423,7 @@ test('update refuses to run on local changes, a missing git checkout or a wrong 
   assert.equal(nogitRun.calls.some((c) => c.includes('git fetch')), false);
 
   const wrongBranchRun = fakeRunner({ ...cleanRepo, '--abbrev-ref HEAD': { code: 0, stdout: 'feature/test\n' } });
-  const wrongBranch = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake(), run: wrongBranchRun });
+  const wrongBranch = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake(), run: wrongBranchRun });
   await wrongBranch.check();
   await wrongBranch.apply();
   assert.equal(wrongBranch.snapshot().status, 'failed');
@@ -420,17 +434,17 @@ test('update refuses to run on local changes, a missing git checkout or a wrong 
 });
 
 test('update fails cleanly on fetch, pull, checkout and install errors and protects .env and data/db.json', async () => {
-  const root = makeRoot({ version: '1.1.0' });
+  const root = makeRoot({ version: '0.0.1' });
 
   const fetchFail = fakeRunner({ ...cleanRepo, 'git fetch': { code: 128, stdout: '', stderr: 'fatal: unable to access GitHub' } });
-  const a = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake(), run: fetchFail });
+  const a = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake(), run: fetchFail });
   await a.check();
   await a.apply();
   assert.equal(a.snapshot().status, 'failed');
   assert.match(a.snapshot().error, /Could not fetch the update from GitHub/);
 
   const pullFail = fakeRunner({ ...cleanRepo, 'git pull': { code: 1, stdout: '', stderr: 'fatal: Not possible to fast-forward' } });
-  const b = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake(), run: pullFail });
+  const b = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake(), run: pullFail });
   await b.check();
   await b.apply();
   assert.equal(b.snapshot().status, 'failed');
@@ -438,15 +452,15 @@ test('update fails cleanly on fetch, pull, checkout and install errors and prote
   assert.equal(pullFail.calls.some((c) => c.includes('npm install')), false, 'no install after a failed pull');
 
   const checkoutFail = fakeRunner({ ...cleanRepo, 'git checkout': { code: 1, stdout: '', stderr: 'error: pathspec did not match' } });
-  const c = createUpdater({ root, version: '1.1.0', channel: 'stable', fetchImpl: githubFake(), run: checkoutFail });
+  const c = createUpdater({ root, version: '0.0.1', channel: 'stable', fetchImpl: githubFake(), run: checkoutFail });
   await c.check();
   await c.apply();
   assert.equal(c.snapshot().status, 'failed');
-  assert.match(c.snapshot().error, /Could not check out the stable tag v1\.2\.0/);
+  assert.match(c.snapshot().error, /Could not check out the stable tag v0\.0\.2/);
   assert.equal(checkoutFail.calls.some((x) => x.includes('npm install')), false);
 
   const npmFail = fakeRunner({ ...cleanRepo, 'npm install': { code: 1, stdout: '', stderr: 'npm ERR! network' } });
-  const d = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake(), run: npmFail });
+  const d = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake(), run: npmFail });
   await d.check();
   await d.apply();
   assert.equal(d.snapshot().status, 'failed');
@@ -455,16 +469,16 @@ test('update fails cleanly on fetch, pull, checkout and install errors and prote
   assert.equal(d.snapshot().restartRequired, false);
 
   const trackedRun = fakeRunner({ ...cleanRepo, 'ls-tree': { code: 0, stdout: '.env\ndata/db.json\npackage.json\n' } });
-  const e = createUpdater({ root, version: '1.1.0', channel: 'stable', fetchImpl: githubFake(), run: trackedRun });
+  const e = createUpdater({ root, version: '0.0.1', channel: 'stable', fetchImpl: githubFake(), run: trackedRun });
   await e.check();
   await e.apply();
   assert.equal(e.snapshot().status, 'failed');
   assert.match(e.snapshot().error, /tracks \.env/);
   assert.equal(trackedRun.calls.some((x) => x.includes('git checkout')), false);
-  assert.ok(trackedRun.calls.some((x) => x.includes('ls-tree -r --name-only refs/tags/v1.2.0')), 'Stable guard checks the tag tree');
+  assert.ok(trackedRun.calls.some((x) => x.includes('ls-tree -r --name-only refs/tags/v0.0.2')), 'Stable guard checks the tag tree');
 
   const nightlyTrackedRun = fakeRunner({ ...cleanRepo, 'ls-tree': { code: 0, stdout: 'data/db.json\n' } });
-  const f = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake(), run: nightlyTrackedRun });
+  const f = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake(), run: nightlyTrackedRun });
   await f.check();
   await f.apply();
   assert.ok(nightlyTrackedRun.calls.some((x) => x.includes('ls-tree -r --name-only origin/main')), 'Nightly guard checks the main tree');
@@ -477,7 +491,7 @@ test('update fails cleanly on fetch, pull, checkout and install errors and prote
       return { code: 0, stdout: '', stderr: '' };
     },
   });
-  const g = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake(), run: touchRun });
+  const g = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake(), run: touchRun });
   await g.check();
   await g.apply();
   assert.equal(g.snapshot().status, 'failed');
@@ -488,10 +502,10 @@ test('update fails cleanly on fetch, pull, checkout and install errors and prote
 });
 
 test('apply is rejected before a check and while another task is running', async () => {
-  const root = makeRoot({ version: '1.1.0' });
+  const root = makeRoot({ version: '0.0.1' });
   const run = fakeRunner(cleanRepo);
 
-  const notChecked = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: githubFake(), run });
+  const notChecked = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: githubFake(), run });
   const res = await notChecked.apply();
   assert.equal(res.ok, false);
   assert.match(res.error, /Check for updates first/);
@@ -502,7 +516,7 @@ test('apply is rejected before a check and while another task is running', async
     new Promise((resolve) => {
       pending.push({ url, resolve });
     });
-  const busy = createUpdater({ root, version: '1.1.0', channel: 'nightly', fetchImpl: slowFetch, run });
+  const busy = createUpdater({ root, version: '0.0.1', channel: 'nightly', fetchImpl: slowFetch, run });
   const checking = busy.check();
   assert.equal(busy.snapshot().status, 'checking');
   assert.equal(describeState(busy.snapshot()).busy, true);
@@ -528,19 +542,19 @@ test('apply is rejected before a check and while another task is running', async
 });
 
 test('update page, channel choice, status endpoint and admin area follow roles and CSRF', async (t) => {
-  const root = makeRoot({ version: '1.1.0' });
+  const root = makeRoot({ version: '0.0.1' });
   const run = fakeRunner({
     ...cleanRepo,
     'git pull': () => {
-      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'vxpanel', version: '1.3.0' }));
+      fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'vxpanel', version: '0.0.3' }));
       return { code: 0, stdout: 'Fast-forward\n', stderr: '' };
     },
   });
   const updater = createUpdater({
     root,
-    version: '1.1.0',
+    version: '0.0.1',
     channel: 'stable',
-    fetchImpl: githubFake({ mainVersion: '1.3.0' }),
+    fetchImpl: githubFake({ mainVersion: '0.0.3' }),
     run,
     restart: { command: 'sudo systemctl restart vxpanel', text: 'Run this command on the host:' },
   });
@@ -599,7 +613,7 @@ test('update page, channel choice, status endpoint and admin area follow roles a
     assert.ok(side, `${pathname} has the admin sidebar nav`);
     const labels = [...side[1].matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
     assert.deepEqual(labels, ['Admin overview', 'User management', 'Role management', 'System status', 'Panel update', 'Activity log'], `${pathname} lists only admin pages`);
-    assert.match(page.text, /VxPanel v1\.1\.0/, 'footer shows the new version');
+    assert.match(page.text, /VxPanel v0\.0\.1/, 'footer shows the new version');
   }
   assert.equal((await admin.get('/admin')).status, 200, 'admins also open the admin area');
   assert.equal((await admin.get('/admin/update')).status, 200);
@@ -615,7 +629,7 @@ test('update page, channel choice, status endpoint and admin area follow roles a
     'data-update-log',
     'name="_csrf"',
     'Vxlancity/VxPanel',
-    'v1.1.0',
+    'v0.0.1',
     'data-update-channel="stable"',
     'data-update-channel="nightly"',
     'action="/admin/update/channel"',
@@ -632,7 +646,7 @@ test('update page, channel choice, status endpoint and admin area follow roles a
   const initial = JSON.parse(status.text);
   assert.equal(initial.status, 'idle');
   assert.equal(initial.channel, 'stable');
-  assert.equal(initial.currentVersion, '1.1.0');
+  assert.equal(initial.currentVersion, '0.0.1');
   assert.equal(initial.updateAvailable, null);
   assert.equal(initial.summary.channelLabel, 'Stable');
   assert.equal(initial.summary.canApply, false);
@@ -651,11 +665,11 @@ test('update page, channel choice, status endpoint and admin area follow roles a
   assert.ok(await waitFor(() => updater.snapshot().status === 'idle' && updater.snapshot().checkedChannel === 'stable' && updater.snapshot().updateAvailable === true));
   const afterStable = JSON.parse((await admin.get('/admin/update/status')).text);
   assert.equal(afterStable.channel, 'stable');
-  assert.equal(afterStable.latestVersion, '1.2.0');
-  assert.equal(afterStable.releaseTag, 'v1.2.0');
+  assert.equal(afterStable.latestVersion, '0.0.2');
+  assert.equal(afterStable.releaseTag, 'v0.0.2');
   assert.equal(afterStable.updateAvailable, true);
   assert.equal(afterStable.summary.canApply, true);
-  assert.match(afterStable.summary.message, /Update available on Stable: v1\.2\.0/);
+  assert.match(afterStable.summary.message, /Update available on Stable: v0\.0\.2/);
 
   // Switch the channel to Nightly: invalid values are refused, valid ones are saved in the data file.
   await owner.get('/admin/update');
@@ -684,10 +698,10 @@ test('update page, channel choice, status endpoint and admin area follow roles a
   assert.ok(await waitFor(() => updater.snapshot().status === 'idle' && updater.snapshot().checkedChannel === 'nightly' && updater.snapshot().updateAvailable === true));
   const afterNightly = JSON.parse((await owner.get('/admin/update/status')).text);
   assert.equal(afterNightly.channel, 'nightly');
-  assert.equal(afterNightly.latestVersion, '1.3.0');
+  assert.equal(afterNightly.latestVersion, '0.0.3');
   assert.equal(afterNightly.releaseCommit, 'def5678');
   assert.equal(afterNightly.updateAvailable, true);
-  assert.match(afterNightly.summary.message, /Update available on Nightly: v1\.3\.0/);
+  assert.match(afterNightly.summary.message, /Update available on Nightly: v0\.0\.3/);
 
   // Apply without the confirm flag does nothing.
   await owner.get('/admin/update');
@@ -702,12 +716,12 @@ test('update page, channel choice, status endpoint and admin area follow roles a
   const done = JSON.parse((await owner.get('/admin/update/status')).text);
   assert.equal(done.status, 'done');
   assert.equal(done.channel, 'nightly');
-  assert.equal(done.currentVersion, '1.3.0');
+  assert.equal(done.currentVersion, '0.0.3');
   assert.equal(done.previousCommit, '1111111');
   assert.equal(done.restartRequired, true);
   assert.equal(done.restartCommand, 'sudo systemctl restart vxpanel');
   assert.equal(done.summary.statusLabel, 'Done');
-  assert.match(done.summary.message, /Update installed from the Nightly channel\. Restart the panel to load v1\.3\.0\./);
+  assert.match(done.summary.message, /Update installed from the Nightly channel\. Restart the panel to load v0\.0\.3\./);
   assert.match(done.log, /git pull --ff-only origin main/);
   assert.match(done.log, /npm install --omit=dev/);
   assert.equal(fs.readFileSync(path.join(root, '.env'), 'utf8'), 'SESSION_SECRET=keep-me\n');
@@ -722,11 +736,11 @@ test('update page, channel choice, status endpoint and admin area follow roles a
   assert.match(audit.text, /Installed panel update/);
   assert.match(audit.text, /Changed update channel/);
   assert.match(audit.text, /Update channel: Stable → Nightly/);
-  assert.match(audit.text, /Installed v1\.3\.0 from Nightly/);
+  assert.match(audit.text, /Installed v0\.0\.3 from Nightly/);
 
   // The page now shows the installed version, the rollback hint, the restart note and the log.
   const pageHtml = (await owner.get('/admin/update')).text;
-  assert.match(pageHtml, /data-update-installed>v1\.3\.0</);
+  assert.match(pageHtml, /data-update-installed>v0\.0\.3</);
   assert.match(pageHtml, /Restart required/);
   assert.match(pageHtml, /Previous commit: <code>1111111<\/code>/);
   assert.match(pageHtml, /git pull --ff-only origin main/);

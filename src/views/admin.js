@@ -320,7 +320,7 @@ function adminUpdatePage(ctx, { state, summary }) {
   const aboutPanel = panel({
     title: 'What the updater does',
     body: `<ol class="update-steps">
-        <li><strong>Checks GitHub.</strong> Stable reads the newest release tag (for example v1.1.0); Nightly reads the newest commit and version on main.</li>
+        <li><strong>Checks GitHub.</strong> Stable reads the newest release tag (for example v0.0.1); Nightly reads the newest commit and version on main.</li>
         <li><strong>Stops on local changes.</strong> The folder must be a clean git checkout on main. Otherwise the run fails and says why.</li>
         <li><strong>Installs the chosen channel.</strong> Stable checks out the release tag on main; Nightly fast-forwards main with git pull --ff-only. Then npm install --omit=dev.</li>
         <li><strong>Keeps your data.</strong> .env and data/db.json are ignored by git and are verified unchanged after the run.</li>
