@@ -188,6 +188,12 @@ Authorization: Bearer vxp_...
 
 Server management endpoints will arrive with Vxwings.
 
+## Screenshots
+
+Screenshots of the interface (desktop and mobile) are kept in the private repository
+[Vxlancity/VxPanel-Screenshots](https://github.com/Vxlancity/VxPanel-Screenshots).
+Access needs permission on GitHub. They are not part of this public repository.
+
 ## Security notes
 
 - Passwords: scrypt (`N=16384, r=8, p=1`, 16-byte random salt, 64-byte key), compared in constant time.
