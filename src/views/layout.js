@@ -61,7 +61,7 @@ function brand(version) {
 }
 
 function watermark(extraClass = '') {
-  return `<a class="watermark ${extraClass}" href="https://github.com/Vxlancity" target="_blank" rel="noopener noreferrer">Made By Vxlancity ${icon('arrow-up-right')}</a>`;
+  return `<span class="watermark ${extraClass}"><a href="https://github.com/Vxlancity" target="_blank" rel="noopener noreferrer">Made by Vxlancity ${icon('arrow-up-right')}</a><span>and xTobiiLive</span></span>`;
 }
 
 function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions = '', body, crumbs = [] }) {

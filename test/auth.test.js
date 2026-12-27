@@ -19,7 +19,8 @@ test('authentication flow', async (t) => {
     const login = await c.get('/login');
     assert.equal(login.status, 200);
     assert.match(login.text, /Welcome back/);
-    assert.match(login.text, /Made By Vxlancity/);
+    assert.match(login.text.replace(/<[^>]*>/g, ''), /Made by Vxlancity and xTobiiLive/);
+    assert.match(login.text, /href="https:\/\/github\.com\/Vxlancity"[^>]*>Made by Vxlancity/);
     assert.match(login.text, /name="_csrf" value="/);
   });
 

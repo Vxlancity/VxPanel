@@ -519,7 +519,16 @@ code, kbd, pre, .mono {
   transition: color 0.18s var(--ease);
 }
 
-.watermark:hover {
+.watermark a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.18s var(--ease);
+}
+
+.watermark a:hover {
   color: var(--accent);
 }
 

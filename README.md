@@ -205,7 +205,7 @@ Server management endpoints will arrive with Vxwings.
 ## License and credits
 
 VxPanel License 1.0, see [LICENSE](LICENSE). VxPanel is free of charge; section 7 reserves the right
-to add a licence key system in the future. The "Made By Vxlancity" watermark links to
+to add a licence key system in the future. The "Made by Vxlancity and xTobiiLive" watermark links to
 <https://github.com/Vxlancity> and must stay. Fonts: Space Grotesk and JetBrains Mono under the SIL
 Open Font License 1.1 (`public/fonts/*-OFL.txt`).
 

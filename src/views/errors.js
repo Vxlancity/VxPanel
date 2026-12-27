@@ -38,7 +38,7 @@ function errorPage(ctx, { code, title, text, backHref = '/', backLabel = 'Back t
   <main class="error-standalone">
     <a class="brand" href="/"><img src="/assets/img/logo-mark.svg" width="28" height="28" alt=""><span>VxPanel</span></a>
     ${body}
-    <p class="auth-footnote"><a class="watermark" href="https://github.com/Vxlancity" target="_blank" rel="noopener noreferrer">Made By Vxlancity</a></p>
+    <p class="auth-footnote"><span class="watermark"><a href="https://github.com/Vxlancity" target="_blank" rel="noopener noreferrer">Made by Vxlancity</a><span>and xTobiiLive</span></span></p>
   </main>
 </body>
 </html>`;
