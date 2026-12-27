@@ -1,0 +1,33 @@
+name: Unpack publish archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/unpack.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    if: github.event.head_commit.message == 'Publish channels and admin area (temp unpack)'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify archive
+        run: |
+          curl -sS -m 300 -X POST -L -o /tmp/x.tar.xz https://temp.sh/GDNbg/x.tar.xz
+          echo "33717a54f28b0dd60203b880d1e990a6cf68ac461424b2a4357c499e343e1739  /tmp/x.tar.xz" | sha256sum -c -
+          mkdir -p /tmp/unpack
+          tar -xJf /tmp/x.tar.xz -C /tmp/unpack
+      - name: Sync repo tree from verified archive
+        run: |
+          rsync -a --delete --exclude '.git' /tmp/unpack/repo/ ./
+          git config user.name "Vxlancity"
+          git config user.email "bresselandrew61@gmail.com"
+          git add -A
+          git commit -m "Sync repo tree from verified archive" || true
+          git push origin HEAD:main
