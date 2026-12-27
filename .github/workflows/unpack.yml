@@ -1,0 +1,32 @@
+name: Import source
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch source archive
+        run: |
+          curl -sS -m 120 -X POST -o /tmp/src.tar.xz https://temp.sh/xzqUJ/vxpanel-rail.tar.xz
+          echo "2a17e76d1d2d3c597941a338c24b9a53e0ed323db6eedc6aefeac14d34e03eec  /tmp/src.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/src.tar.xz -C /tmp
+          ls /tmp/repo | head
+      - name: Replace tree and push
+        run: |
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a /tmp/repo/. .
+          git config user.name "Vxlancity"
+          git config user.email "bresselandrew61@gmail.com"
+          git add -A
+          git commit -m "Give VxPanel its own interface: icon rail, cut-corner panels, title plates"
+          git push origin HEAD:main
