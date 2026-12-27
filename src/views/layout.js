@@ -2,31 +2,39 @@
 
 const { esc, icon, iconSprite, initials, csrfField, flashMessages } = require('./ui');
 
+/**
+ * VxPanel navigation. The same list feeds the left rail (icons, labels and
+ * numbers) and the mobile dock (items marked `dock`).
+ * `tag` is the short mark that shows on the collapsed rail.
+ */
 const NAV = [
   {
     group: 'Panel',
+    tag: 'P',
     items: [
-      { href: '/', label: 'Dashboard', num: '01', icon: 'dashboard', active: 'dashboard', perm: 'dashboard.view' },
-      { href: '/servers', label: 'Servers', num: '02', icon: 'server', active: 'servers', perm: 'servers.view' },
+      { href: '/', label: 'Dashboard', num: '01', icon: 'dashboard', active: 'dashboard', perm: 'dashboard.view', dock: true },
+      { href: '/servers', label: 'Servers', num: '02', icon: 'server', active: 'servers', perm: 'servers.view', dock: true },
     ],
   },
   {
     group: 'Workspace',
+    tag: 'W',
     items: [
-      { href: '/users', label: 'Users', num: '03', icon: 'users', active: 'users', perm: 'users.view' },
-      { href: '/roles', label: 'Roles', num: '04', icon: 'shield', active: 'roles', perm: 'roles.view' },
-      { href: '/team', label: 'Team', num: '05', icon: 'team', active: 'team', perm: 'team.view' },
-      { href: '/settings', label: 'Settings', num: '06', icon: 'settings', active: 'settings', perm: null },
+      { href: '/users', label: 'Users', num: '03', icon: 'users', active: 'users', perm: 'users.view', dock: true },
+      { href: '/roles', label: 'Roles', num: '04', icon: 'shield', active: 'roles', perm: 'roles.view', dock: true },
+      { href: '/team', label: 'Team', num: '05', icon: 'team', active: 'team', perm: 'team.view', dock: false },
+      { href: '/settings', label: 'Settings', num: '06', icon: 'settings', active: 'settings', perm: null, dock: true },
     ],
   },
   {
     group: 'Administration',
+    tag: 'A',
     items: [
-      { href: '/admin', label: 'Admin overview', num: '07', icon: 'grid', active: 'admin', perm: 'admin.view' },
-      { href: '/admin/users', label: 'User management', num: '08', icon: 'users', active: 'admin-users', perm: 'users.view' },
-      { href: '/admin/roles', label: 'Role management', num: '09', icon: 'shield', active: 'admin-roles', perm: 'roles.view' },
-      { href: '/admin/system', label: 'System status', num: '10', icon: 'cpu', active: 'admin-system', perm: 'admin.system' },
-      { href: '/admin/audit', label: 'Activity log', num: '11', icon: 'activity', active: 'admin-audit', perm: 'audit.view' },
+      { href: '/admin', label: 'Admin overview', num: '07', icon: 'grid', active: 'admin', perm: 'admin.view', dock: false },
+      { href: '/admin/users', label: 'User management', num: '08', icon: 'users', active: 'admin-users', perm: 'users.view', dock: false },
+      { href: '/admin/roles', label: 'Role management', num: '09', icon: 'shield', active: 'admin-roles', perm: 'roles.view', dock: false },
+      { href: '/admin/system', label: 'System status', num: '10', icon: 'cpu', active: 'admin-system', perm: 'admin.system', dock: false },
+      { href: '/admin/audit', label: 'Activity log', num: '11', icon: 'activity', active: 'admin-audit', perm: 'audit.view', dock: false },
     ],
   },
 ];
@@ -60,25 +68,64 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
   const { user, role, can, csrf, config, query } = ctx;
   const activeList = Array.isArray(active) ? active : [active];
 
-  const nav = NAV.map((group) => {
+  // The rail: icon column that opens into a full menu. Each stop has a number.
+  const railGroups = NAV.map((group) => {
     const items = group.items.filter((item) => !item.perm || can(item.perm));
     if (items.length === 0) return '';
-    return `<div class="nav-group">
-      <p class="nav-label">${esc(group.group)}</p>
+    return `<div class="rail-group">
+      <p class="rail-cap mono"><span class="rail-cap-tag">${esc(group.tag)}</span><span class="rail-cap-name">${esc(group.group)}</span></p>
       ${items
         .map((item) => {
           const isActive = activeList.includes(item.active);
-          return `<a class="nav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>
-            ${icon(item.icon)}<span class="nav-text">${esc(item.label)}</span><span class="nav-num">${esc(item.num)}</span>
+          return `<a class="rail-item${isActive ? ' is-active' : ''}" href="${item.href}" title="${esc(item.label)}"${isActive ? ' aria-current="page"' : ''}>
+            <span class="rail-ico">${icon(item.icon)}</span>
+            <span class="rail-label">${esc(item.label)}</span>
+            <span class="rail-num mono" aria-hidden="true">${esc(item.num)}</span>
           </a>`;
         })
         .join('')}
     </div>`;
   }).join('');
 
-  const crumbHtml = ['<span>VxPanel</span>', ...crumbs.map((c) => (typeof c === 'string' ? `<span>${esc(c)}</span>` : `<a href="${esc(c.href)}">${esc(c.label)}</a>`)), `<span class="crumb-current">${esc(title)}</span>`].join('<span class="crumb-sep" aria-hidden="true">/</span>');
+  // The dock (small screens): the five main stops plus a button that opens the rail.
+  const dockItems = NAV.flatMap((group) => group.items)
+    .filter((item) => item.dock && (!item.perm || can(item.perm)));
+  const dock = dockItems
+    .map((item) => {
+      const isActive = activeList.includes(item.active);
+      return `<a class="dock-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>
+        ${icon(item.icon)}<span>${esc(item.label)}</span>
+      </a>`;
+    })
+    .join('');
 
-  const actionsHtml = actions ? `<div class="page-actions">${actions}</div>` : '';
+  // Breadcrumb path: vxpanel / section / page. If the page title is already
+  // one of the crumbs, that crumb becomes the current stop (no repeats).
+  const crumbParts = ['<span class="path-root">vxpanel</span>', ...crumbs.map((c) => (typeof c === 'string' ? `<span>${esc(c)}</span>` : `<a href="${esc(c.href)}">${esc(c.label)}</a>`))];
+  const crumbKeys = ['vxpanel', ...crumbs.map((c) => (typeof c === 'string' ? c : c.label))];
+  const titleKey = String(title).toLowerCase();
+  const dupAt = crumbKeys.findIndex((key, i) => i > 0 && key.toLowerCase() === titleKey);
+  if (dupAt > 0) {
+    crumbParts.length = dupAt;
+    crumbKeys.length = dupAt;
+  }
+  crumbParts.push(`<span class="crumb-current">${esc(title)}</span>`);
+  const crumbHtml = crumbParts.join('<span class="crumb-sep" aria-hidden="true">/</span>');
+
+  // Title plate: a large index number from the kicker ("03 / Users" -> 03) sits beside the heading.
+  const km = /^(\d+)\s*\/\s*(.+)$/.exec(String(kicker).trim());
+  const plateIndex = km ? km[1] : '';
+  const plateKicker = km ? km[2] : kicker;
+
+  const plate = `<header class="plate">
+    ${plateIndex ? `<span class="plate-index" aria-hidden="true">${esc(plateIndex)}</span>` : ''}
+    <div class="plate-text">
+      <p class="kicker">${esc(plateKicker)}</p>
+      <h1>${esc(heading)}</h1>
+      ${sub ? `<p class="page-sub">${esc(sub)}</p>` : ''}
+    </div>
+    ${actions ? `<div class="page-actions">${actions}</div>` : ''}
+  </header>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -89,45 +136,43 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
   <a class="skip-link" href="#main">Skip to content</a>
   ${iconSprite()}
   <div class="shell">
-    <aside class="sidebar" id="sidebar" aria-label="Panel navigation">
-      <div class="sidebar-head">${brand(config.version)}</div>
-      <nav class="side-nav">
-        ${nav}
+    <aside class="rail" id="rail" aria-label="Panel navigation">
+      <div class="rail-top">
+        <a class="rail-brand" href="/" aria-label="VxPanel – dashboard">
+          <img src="/assets/img/logo-mark.svg" width="32" height="32" alt="">
+          <span class="rail-brand-text"><strong>VxPanel</strong><span class="mono">panel v${esc(config.version)}</span></span>
+        </a>
+        <button class="rail-toggle" type="button" data-rail-toggle aria-controls="rail" aria-expanded="false" aria-label="Open or close the navigation">${icon('carets')}</button>
+      </div>
+      <nav class="rail-nav" aria-label="Sections">
+        ${railGroups}
       </nav>
-      <div class="sidebar-foot">
-        <a class="user-card" href="/settings">
+      <div class="rail-foot">
+        <a class="rail-user" href="/settings" title="Your profile">
           <span class="avatar" aria-hidden="true">${esc(initials(user.name))}</span>
-          <span class="user-card-text">
+          <span class="rail-user-text">
             <strong>${esc(user.name)}</strong>
-            <span>${esc(role.name)}</span>
+            <span class="mono">${esc(role.name)}</span>
           </span>
         </a>
-        <form method="post" action="/logout" class="logout-form">
+        <form method="post" action="/logout" class="rail-logout-form">
           ${csrfField(csrf)}
-          <button class="nav-item nav-logout" type="submit">${icon('logout')}<span class="nav-text">Sign out</span></button>
+          <button class="rail-item rail-logout" type="submit" title="Sign out">${icon('logout')}<span class="rail-label">Sign out</span></button>
         </form>
-        ${watermark('watermark--side')}
+        ${watermark('watermark--rail')}
       </div>
     </aside>
-    <div class="sidebar-scrim" data-sidebar-close></div>
+    <div class="rail-scrim" data-rail-close></div>
     <div class="main">
-      <header class="topbar">
-        <button class="icon-btn menu-btn" type="button" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false" data-sidebar-toggle>${icon('menu')}</button>
-        <nav class="crumbs" aria-label="Breadcrumb">${crumbHtml}</nav>
-        <div class="topbar-right">
+      <div class="strip">
+        <nav class="path" aria-label="Breadcrumb">${crumbHtml}</nav>
+        <div class="strip-right">
           <span class="pill pill--live"><span class="status-dot" aria-hidden="true"></span><span>Panel online</span></span>
           <a class="top-user" href="/settings" aria-label="Your profile">${esc(initials(user.name))}</a>
         </div>
-      </header>
+      </div>
       <main id="main" class="content" tabindex="-1">
-        <header class="page-head">
-          <div class="page-head-text">
-            <p class="kicker">${esc(kicker)}</p>
-            <h1>${esc(heading)}</h1>
-            ${sub ? `<p class="page-sub">${esc(sub)}</p>` : ''}
-          </div>
-          ${actionsHtml}
-        </header>
+        ${plate}
         ${flashMessages(query)}
         ${body}
         <footer class="content-foot">
@@ -137,6 +182,10 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
       </main>
     </div>
   </div>
+  <nav class="dock" aria-label="Quick navigation">
+    ${dock}
+    <button class="dock-item dock-menu" type="button" data-rail-toggle aria-controls="rail" aria-expanded="false" aria-label="Open the full menu">${icon('menu')}<span>Menu</span></button>
+  </nav>
   <script src="/assets/js/app.js" defer></script>
 </body>
 </html>`;
@@ -162,39 +211,42 @@ function renderAuth(ctx, { title, kicker, heading, sub = '', body, asideTitle = 
 <body class="auth-body">
   <a class="skip-link" href="#auth-form">Skip to form</a>
   ${iconSprite()}
-  <main class="auth-shell">
-    <section class="auth-brand" aria-label="About VxPanel">
-      <div class="auth-grid" aria-hidden="true"></div>
-      <div class="auth-brand-top">${brand(config.version)}</div>
-      <div class="auth-brand-main">
+  <div class="gate">
+    <div class="gate-grid" aria-hidden="true"></div>
+    <div class="gate-word" aria-hidden="true">VxPanel</div>
+    <header class="gate-top">
+      ${brand(config.version)}
+      <span class="pill pill--live"><span class="status-dot" aria-hidden="true"></span><span>Panel interface</span></span>
+    </header>
+    <main class="gate-main">
+      <section class="gate-intro" aria-label="About VxPanel">
         <p class="kicker">Self-hosted game panel</p>
-        <h1 class="auth-title">${asideTitle}</h1>
+        <h1 class="gate-headline">${asideTitle}</h1>
         <p class="lead">${esc(lead)}</p>
         <ol class="auth-points">
           ${points
-            .map(
-              ([num, name, text]) => `<li><span class="auth-num" aria-hidden="true">${num}</span><div><strong>${esc(name)}</strong><span>${esc(text)}</span></div></li>`
-            )
+            .map(([num, name, text]) => `<li><span class="auth-num" aria-hidden="true">${num}</span><div><strong>${esc(name)}</strong><span>${esc(text)}</span></div></li>`)
             .join('')}
         </ol>
+      </section>
+      <div class="gate-side">
+        <section class="gate-card" id="auth-form" aria-label="${esc(title)}">
+          <p class="gate-bar mono"><span class="gate-bar-mark" aria-hidden="true"></span>${esc(kicker)}</p>
+          <div class="gate-card-body">
+            <h2 class="gate-title">${esc(heading)}<span class="accent-dot">.</span></h2>
+            ${sub ? `<p class="gate-sub">${esc(sub)}</p>` : ''}
+            ${flashMessages(query)}
+            ${body}
+          </div>
+        </section>
+        <p class="auth-footnote"><span class="status-dot" aria-hidden="true"></span> Panel interface · Server management is coming soon</p>
       </div>
-      <div class="auth-brand-foot">
-        <span>© 2026 Vxlancity · VxPanel License 1.0</span>
-        ${watermark()}
-      </div>
-    </section>
-
-    <section class="auth-form-side">
-      <div class="auth-card" id="auth-form">
-        <p class="kicker">${esc(kicker)}</p>
-        <h2 class="auth-card-title">${esc(heading)}<span class="accent-dot">.</span></h2>
-        ${sub ? `<p class="auth-sub">${esc(sub)}</p>` : ''}
-        ${flashMessages(query)}
-        ${body}
-      </div>
-      <p class="auth-footnote"><span class="status-dot" aria-hidden="true"></span> Panel interface · Server management is coming soon</p>
-    </section>
-  </main>
+    </main>
+    <footer class="gate-foot">
+      <span>© 2026 Vxlancity · VxPanel v${esc(config.version)} · <a href="https://github.com/Vxlancity/VxPanel-Website/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">VxPanel License 1.0</a></span>
+      ${watermark()}
+    </footer>
+  </div>
   <script src="/assets/js/app.js" defer></script>
 </body>
 </html>`;

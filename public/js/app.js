@@ -2,41 +2,48 @@
   'use strict';
 
   var body = document.body;
-  var toggle = document.querySelector('[data-sidebar-toggle]');
-  var scrim = document.querySelector('[data-sidebar-close]');
-  var sidebar = document.getElementById('sidebar');
+  var rail = document.getElementById('rail');
+  var scrim = document.querySelector('[data-rail-close]');
+  var toggles = Array.prototype.slice.call(document.querySelectorAll('[data-rail-toggle]'));
+  var lastTrigger = null;
 
-  function setSidebar(open) {
-    body.classList.toggle('sidebar-open', open);
-    if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open && sidebar) {
-      var first = sidebar.querySelector('a, button');
-      if (first && first.focus) first.focus();
-    } else if (!open && toggle) {
-      toggle.focus();
+  function setRail(open, trigger) {
+    body.classList.toggle('rail-open', open);
+    toggles.forEach(function (button) {
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    if (open) {
+      lastTrigger = trigger || null;
+      if (rail) {
+        var first = rail.querySelector('a[href], button');
+        if (first && first.focus) first.focus();
+      }
+    } else if (lastTrigger && lastTrigger.focus) {
+      lastTrigger.focus();
+      lastTrigger = null;
     }
   }
 
-  if (toggle) {
-    toggle.addEventListener('click', function () {
-      setSidebar(!body.classList.contains('sidebar-open'));
+  toggles.forEach(function (button) {
+    button.addEventListener('click', function () {
+      setRail(!body.classList.contains('rail-open'), button);
     });
-  }
+  });
+
   if (scrim) {
     scrim.addEventListener('click', function () {
-      setSidebar(false);
+      setRail(false);
     });
   }
+
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && body.classList.contains('sidebar-open')) setSidebar(false);
+    if (event.key === 'Escape' && body.classList.contains('rail-open')) setRail(false);
   });
-  if (sidebar) {
-    sidebar.querySelectorAll('a[href]').forEach(function (link) {
+
+  if (rail) {
+    rail.querySelectorAll('a[href]').forEach(function (link) {
       link.addEventListener('click', function () {
-        if (body.classList.contains('sidebar-open')) {
-          body.classList.remove('sidebar-open');
-          if (toggle) toggle.setAttribute('aria-expanded', 'false');
-        }
+        if (body.classList.contains('rail-open')) setRail(false);
       });
     });
   }

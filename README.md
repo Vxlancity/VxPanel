@@ -30,7 +30,10 @@ would need Vxwings. No values are invented.
 ## Stack
 
 - **Node.js 22+**, **Express 4** as the only runtime dependency. No build step.
-- Server-rendered HTML with a small progressive-enhancement script (menu, confirmations, copy button).
+- Own layout: a narrow icon rail with numbered stops that opens into the full menu over the page
+  (no sidebar plus top bar). On small screens a bottom dock replaces it. Panels, cards and primary
+  buttons have cut corners; tabs are block switches; each page heading carries its section number.
+- Server-rendered HTML with a small progressive-enhancement script (rail menu, confirmations, copy button).
 - Small JSON data store (`data/db.json`, written atomically, never committed). No database server needed for this size.
 - **scrypt** password hashes, hashed session tokens, hashed API keys.
 - Local fonts (Space Grotesk, JetBrains Mono), no CDNs, no trackers, strict Content Security Policy.
@@ -57,7 +60,7 @@ src/
   routes/                 auth, dashboard, servers, users, roles (+ team), settings, admin, api
   views/                  HTML templates (layout, pages, partials)
 public/
-  css/app.css             Panel styles (same design as the website)
+  css/app.css             Panel styles (rail shell, cut-corner panels, website colours)
   js/app.js               Small client script
   fonts/                  Space Grotesk + JetBrains Mono (OFL), licence texts included
   img/                    Logo and favicons

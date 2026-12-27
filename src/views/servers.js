@@ -133,7 +133,7 @@ function consoleTab() {
   return `<div class="console">
       <div class="console-bar">
         <span class="win-dots" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="console-title mono">server console</span>
+        <span class="console-title mono">vxpanel://console</span>
         ${badge('Preview', 'muted')}
       </div>
       <div class="console-body mono" aria-label="Console preview">
