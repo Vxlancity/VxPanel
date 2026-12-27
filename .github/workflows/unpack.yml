@@ -1,0 +1,33 @@
+name: Unpack publish archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/unpack.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    if: github.event.head_commit.message == 'Publish updater (temp unpack)'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify archive
+        run: |
+          curl -sS -m 300 -X POST -L -o /tmp/x.tar.xz https://temp.sh/scziS/x.tar.xz
+          echo "914dee2ad11ffa5a9ce716d3e51a7d980b4b0ae42788ff6ffde33ff99dae41e6  /tmp/x.tar.xz" | sha256sum -c -
+          mkdir -p /tmp/unpack
+          tar -xJf /tmp/x.tar.xz -C /tmp/unpack
+      - name: Sync repo tree from verified archive
+        run: |
+          rsync -a --delete --exclude '.git' /tmp/unpack/repo/ ./
+          git config user.name "Vxlancity"
+          git config user.email "bresselandrew61@gmail.com"
+          git add -A
+          git commit -m "Sync repo tree from verified archive" || true
+          git push origin HEAD:main
