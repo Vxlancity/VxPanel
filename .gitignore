@@ -1,0 +1,17 @@
+# Secrets and local data
+.env
+.env.*
+!.env.example
+data/
+!data/.gitkeep
+
+# Dependencies and logs
+node_modules/
+npm-debug.log*
+*.log
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
