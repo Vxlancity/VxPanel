@@ -27,7 +27,7 @@ function dashboardPage(ctx, data) {
   </div>`;
 
   const serverStatus = panel({
-    title: '01 / Server status',
+    title: 'Server status',
     tag: 'Not connected',
     body: `${emptyState({
       art: 'servers',
@@ -60,7 +60,7 @@ function dashboardPage(ctx, data) {
     </li>`;
 
   const resources = panel({
-    title: '02 / Resources',
+    title: 'Resources',
     tag: 'No node',
     body: `<ul class="res-list">
         ${resourceRow('CPU load', '—')}
@@ -72,7 +72,7 @@ function dashboardPage(ctx, data) {
   });
 
   const recentPanel = panel({
-    title: '03 / Recent activity',
+    title: 'Recent activity',
     tag: 'Live',
     tagVariant: 'accent',
     actions: can('audit.view') ? `<a class="link-arrow" href="/admin/audit">Open activity log ${icon('arrow')}</a>` : '',
@@ -80,7 +80,7 @@ function dashboardPage(ctx, data) {
   });
 
   const accessPanel = panel({
-    title: '04 / Your access',
+    title: 'Your access',
     tag: role.name,
     tagVariant: role.slug === 'owner' ? 'accent' : 'muted',
     body: `<dl class="kv">
@@ -105,7 +105,7 @@ function dashboardPage(ctx, data) {
 
   return renderApp(ctx, {
     title: 'Dashboard',
-    kicker: '01 / Overview',
+    kicker: 'Overview',
     heading: `Welcome back, ${firstName}`,
     sub: 'The account side of VxPanel is live. Server management is an interface preview until Vxwings is built.',
     active: 'dashboard',

@@ -32,7 +32,7 @@ function adminOverviewPage(ctx, { info, counts, recent }) {
     `<li class="check-row"><span class="check-mark ${ok ? 'is-ok' : 'is-off'}">${icon(ok ? 'check' : 'x')}</span><div><strong>${esc(label)}</strong><span>${esc(detail)}</span></div>${badge(ok ? 'OK' : 'Not connected', ok ? 'accent' : 'muted')}</li>`;
 
   const systemStatus = panel({
-    title: '01 / System status',
+    title: 'System status',
     tag: 'Live',
     tagVariant: 'accent',
     actions: can('admin.system') ? `<a class="link-arrow" href="/admin/system">System details ${icon('arrow')}</a>` : '',
@@ -45,7 +45,7 @@ function adminOverviewPage(ctx, { info, counts, recent }) {
   });
 
   const quick = panel({
-    title: '02 / Quick actions',
+    title: 'Quick actions',
     body: `<div class="quick-grid">
         ${can('users.create') ? `<a class="quick-link" href="/users/new">${icon('plus')}<span><strong>New user</strong><span>Create a panel account</span></span></a>` : ''}
         ${can('roles.manage') ? `<a class="quick-link" href="/roles/new">${icon('shield')}<span><strong>New role</strong><span>Bundle permissions</span></span></a>` : ''}
@@ -57,14 +57,14 @@ function adminOverviewPage(ctx, { info, counts, recent }) {
   const body = `${stats}
     <div class="grid grid--2 grid--wide-left">${systemStatus}${quick}</div>
     ${panel({
-      title: '03 / Recent activity',
+      title: 'Recent activity',
       tag: 'Live',
       tagVariant: 'accent',
       actions: can('audit.view') ? `<a class="link-arrow" href="/admin/audit">Open activity log ${icon('arrow')}</a>` : '',
       body: auditList(recent),
     })}
     ${panel({
-      title: '04 / Not built yet',
+      title: 'Not built yet',
       tag: 'Vxwings',
       body: soonBlock({
         title: 'Server management and nodes are coming soon',
@@ -75,7 +75,7 @@ function adminOverviewPage(ctx, { info, counts, recent }) {
 
   return renderApp(ctx, {
     title: 'Admin overview',
-    kicker: '07 / Administration',
+    kicker: 'Administration',
     heading: 'Admin overview',
     sub: 'Panel status, account totals and recent actions. All values here are real panel data.',
     active: 'admin',
@@ -95,7 +95,7 @@ function adminSystemPage(ctx, { info, settings, errors = {} }) {
   const canSettings = can('settings.manage');
 
   const runtime = panel({
-    title: '01 / Runtime',
+    title: 'Runtime',
     tag: 'Live',
     tagVariant: 'accent',
     body: `<dl class="kv">
@@ -109,7 +109,7 @@ function adminSystemPage(ctx, { info, settings, errors = {} }) {
   });
 
   const host = panel({
-    title: '02 / Host',
+    title: 'Host',
     body: `<dl class="kv">
         <div><dt>Operating system</dt><dd>${esc(info.osName)}</dd></div>
         <div><dt>Kernel</dt><dd class="mono">${esc(info.platform)} ${esc(info.arch)} · ${esc(info.release)}</dd></div>
@@ -122,7 +122,7 @@ function adminSystemPage(ctx, { info, settings, errors = {} }) {
   });
 
   const security = panel({
-    title: '03 / Security',
+    title: 'Security',
     body: `<ul class="check-list">
         <li class="check-row"><span class="check-mark is-ok">${icon('check')}</span><div><strong>Password hashing</strong><span>scrypt with a random salt per password</span></div>${badge('Active', 'accent')}</li>
         <li class="check-row"><span class="check-mark is-ok">${icon('check')}</span><div><strong>Session cookie</strong><span>httpOnly · SameSite=Lax · ${esc(cookieSecureLabel(info.cookieSecureMode, ctx.cookieSecure))}</span></div>${badge(ctx.cookieSecure ? 'Secure' : 'HTTP', ctx.cookieSecure ? 'accent' : 'warn')}</li>
@@ -151,9 +151,9 @@ function adminSystemPage(ctx, { info, settings, errors = {} }) {
 
   const body = `<div class="grid grid--2">${runtime}${host}</div>
     ${security}
-    ${panel({ title: '04 / Panel settings', tag: settings.allowRegistration ? 'Registration open' : 'Registration closed', tagVariant: settings.allowRegistration ? 'warn' : 'muted', body: settingsBody })}
+    ${panel({ title: 'Panel settings', tag: settings.allowRegistration ? 'Registration open' : 'Registration closed', tagVariant: settings.allowRegistration ? 'warn' : 'muted', body: settingsBody })}
     ${panel({
-      title: '05 / Vxwings and service',
+      title: 'Vxwings and service',
       tag: 'Coming soon',
       body: `<div class="grid grid--2 grid--inside">
           ${soonBlock({
@@ -170,7 +170,7 @@ function adminSystemPage(ctx, { info, settings, errors = {} }) {
 
   return renderApp(ctx, {
     title: 'System status',
-    kicker: '10 / Administration',
+    kicker: 'Administration',
     heading: 'System status',
     sub: 'Real values from this panel process and host. Nothing here is simulated.',
     active: 'admin-system',
@@ -231,7 +231,7 @@ function adminAuditPage(ctx, { entries, total, group = '', q = '', page = 1, pag
       });
 
   const body = panel({
-    title: '01 / Audit log',
+    title: 'Audit log',
     tag: `${total} ${total === 1 ? 'entry' : 'entries'}`,
     actions: filterForm,
     body: table,
@@ -240,7 +240,7 @@ function adminAuditPage(ctx, { entries, total, group = '', q = '', page = 1, pag
 
   return renderApp(ctx, {
     title: 'Activity log',
-    kicker: '11 / Administration',
+    kicker: 'Administration',
     heading: 'Activity log',
     sub: 'Every important panel action is recorded: sign-ins, account changes, roles and settings.',
     active: 'admin-audit',

@@ -72,14 +72,14 @@ function serversPage(ctx) {
 
     <section class="section-block">
       <div class="section-line">
-        <h2 class="section-title">01 / Server list</h2>
+        <h2 class="section-title">Server list</h2>
         <span class="mono dim">${servers.length} samples · 0 live servers</span>
       </div>
       ${servers.length ? `<div class="server-grid">${cards}</div>` : emptyState({ art: 'servers', title: 'No servers yet', text: 'Server management arrives with Vxwings. As soon as a node is connected, your servers show up here.', action: `<button class="btn btn-ghost" type="button" disabled>${icon('plus')} New server</button>` })}
     </section>
 
     ${panel({
-      title: '02 / What is missing',
+      title: 'What is missing',
       tag: 'Vxwings',
       body: soonBlock({
         title: 'Real servers need Vxwings',
@@ -94,7 +94,7 @@ function serversPage(ctx) {
 
   return renderApp(ctx, {
     title: 'Servers',
-    kicker: '02 / Servers',
+    kicker: 'Servers',
     heading: 'Servers',
     sub: 'The server area is an interface preview. Real server management comes with Vxwings.',
     active: 'servers',
@@ -188,7 +188,7 @@ function consoleTab(server, version) {
       ${lineTemplate('console-version', versionLines(version))}
     </div>
     ${panel({
-      title: '01 / What is missing',
+      title: 'What is missing',
       tag: 'Coming soon',
       body: soonBlock({
         title: 'Live console is coming soon',
@@ -200,7 +200,7 @@ function consoleTab(server, version) {
 
 function filesTab() {
   return panel({
-    title: '01 / Files',
+    title: 'Files',
     tag: 'Coming soon',
     body: `${emptyState({
       iconName: 'folder',
@@ -219,7 +219,7 @@ function filesTab() {
 
 function backupsTab() {
   return panel({
-    title: '01 / Backups',
+    title: 'Backups',
     tag: 'Coming soon',
     body: `${emptyState({
       iconName: 'archive',
@@ -245,7 +245,7 @@ function settingsTab(server) {
 
   const body = `<div class="grid grid--2">
       ${panel({
-        title: '01 / Server profile',
+        title: 'Server profile',
         tag: 'Preview',
         body: `${row('Server name', server.name)}
           ${row('Game', server.game)}
@@ -253,7 +253,7 @@ function settingsTab(server) {
           ${row('Location', server.location)}`,
       })}
       ${panel({
-        title: '02 / Limits',
+        title: 'Limits',
         tag: 'Preview',
         body: `${row('Memory', server.memory)}
           ${row('Disk', server.disk)}
@@ -262,7 +262,7 @@ function settingsTab(server) {
       })}
     </div>
     ${panel({
-      title: '03 / Dangerous actions',
+      title: 'Dangerous actions',
       tag: 'Disabled',
       body: `<div class="btn-row btn-row--disabled" aria-disabled="true">
           <button class="btn btn-ghost" type="button" disabled>${icon('rotate')} Reinstall server</button>
@@ -311,7 +311,7 @@ function serverDetailPage(ctx, server, tab) {
 
   return renderApp(ctx, {
     title: server.name,
-    kicker: '02 / Servers',
+    kicker: 'Servers',
     heading: server.name,
     sub: 'Server detail with tabs. The server itself is a sample and not connected.',
     active: 'servers',

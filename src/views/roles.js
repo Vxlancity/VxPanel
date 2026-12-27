@@ -52,13 +52,13 @@ function rolesPage(ctx, { items, adminMode = false }) {
   const body = `
     <section class="section-block">
       <div class="section-line">
-        <h2 class="section-title">01 / All roles</h2>
+        <h2 class="section-title">All roles</h2>
         <span class="mono dim">${items.length} roles · permissions are checked on every route</span>
       </div>
       <div class="role-grid">${cards}</div>
     </section>
     ${panel({
-      title: '02 / How roles work',
+      title: 'How roles work',
       tag: 'Info',
       body: `<div class="mini-grid mini-grid--3">
         <div class="mini"><span class="mono dim">Rank order</span><p>Owner outranks Admin, Admin outranks Moderator, then Support and Member. Custom roles sit between Support and Member. You can only manage accounts below your rank.</p></div>
@@ -69,7 +69,7 @@ function rolesPage(ctx, { items, adminMode = false }) {
 
   return renderApp(ctx, {
     title: adminMode ? 'Role management' : 'Roles',
-    kicker: adminMode ? '09 / Administration · Roles' : '04 / Workspace',
+    kicker: adminMode ? 'Administration · Roles' : 'Workspace',
     heading: 'Roles',
     sub: 'Roles bundle permissions. Every route and action in the panel checks them.',
     active,
@@ -121,7 +121,7 @@ function roleFormPage(ctx, { mode, role, values = {}, errors = {}, userCount = 0
     ? `<form class="form form--wide" method="post" action="${action}" novalidate>
         ${csrfField(ctx.csrf)}
         ${panel({
-          title: '01 / Role details',
+          title: 'Role details',
           tag: isBuiltin ? 'Built-in' : 'Custom',
           body: `<div class="form-grid">
               ${field({ label: 'Role name', name: 'name', value: v.name, required: canRename, maxlength: 40, readonly: !canRename, error: errors.name || '', hint: canRename ? 'Shown in the user list and team page.' : isBuiltin ? 'Built-in roles keep their name.' : '' })}
@@ -131,7 +131,7 @@ function roleFormPage(ctx, { mode, role, values = {}, errors = {}, userCount = 0
         })}
         ${errors.permissions ? alertBox('error', errors.permissions) : ''}
         ${panel({
-          title: '02 / Permissions',
+          title: 'Permissions',
           tag: `${selected.size} selected`,
           body: `${isOwner ? alertBox('info', 'The Owner role always has every permission and cannot be changed.') : ''}
             <div class="perm-groups">${permGroups}</div>
@@ -143,7 +143,7 @@ function roleFormPage(ctx, { mode, role, values = {}, errors = {}, userCount = 0
         </div>
       </form>`
     : `${panel({
-        title: '01 / Role details',
+        title: 'Role details',
         tag: isOwner ? 'Protected role' : isBuiltin ? 'Built-in' : 'Custom',
         body: `<dl class="kv">
             <div><dt>Name</dt><dd>${esc(v.name)}</dd></div>
@@ -160,12 +160,12 @@ function roleFormPage(ctx, { mode, role, values = {}, errors = {}, userCount = 0
     deletePanel =
       userCount > 0
         ? panel({
-            title: '03 / Delete role',
+            title: 'Delete role',
             tag: 'In use',
             body: `<p class="panel-note">${icon('info')} This role is assigned to ${userCount} ${userCount === 1 ? 'user' : 'users'}. Move them to another role before you delete it.</p>`,
           })
         : panel({
-            title: '03 / Delete role',
+            title: 'Delete role',
             tag: 'Custom role',
             tagVariant: 'warn',
             body: `<form method="post" action="/roles/${esc(role.id)}/delete" data-confirm="Delete the role ${esc(role.name)}? This cannot be undone.">
@@ -177,7 +177,7 @@ function roleFormPage(ctx, { mode, role, values = {}, errors = {}, userCount = 0
 
   return renderApp(ctx, {
     title: mode === 'create' ? 'New role' : role.name,
-    kicker: adminMode ? '09 / Administration · Roles' : '04 / Workspace',
+    kicker: adminMode ? 'Administration · Roles' : 'Workspace',
     heading: mode === 'create' ? 'New role' : isOwner ? 'Owner role' : `Edit ${role.name}`,
     sub:
       mode === 'create'
@@ -233,9 +233,9 @@ function teamPage(ctx, { items, roles }) {
     <p class="panel-note">${icon('info')} ${canAssignAny ? 'Pick a role and press Save to change it. You cannot change your own role or roles above your level.' : 'You can view the team, but changing roles needs the “Assign roles” permission.'}</p>`;
 
   const body = `${noticeBar('Per-server team access is not built yet. It arrives with Vxwings, together with real servers.', 'Coming soon')}
-    ${panel({ title: '01 / Team members', tag: `${items.length} ${items.length === 1 ? 'member' : 'members'}`, body: table, className: 'panel--table' })}
+    ${panel({ title: 'Team members', tag: `${items.length} ${items.length === 1 ? 'member' : 'members'}`, body: table, className: 'panel--table' })}
     ${panel({
-      title: '02 / Per-server team permissions',
+      title: 'Per-server team permissions',
       tag: 'Coming soon',
       body: soonBlock({
         title: 'Per-server team access is coming soon',
@@ -244,7 +244,7 @@ function teamPage(ctx, { items, roles }) {
       }),
     })}
     ${panel({
-      title: '03 / Panel roles',
+      title: 'Panel roles',
       tag: `${roles.length} roles`,
       body: `<div class="mini-grid mini-grid--3">
         ${roles
@@ -258,7 +258,7 @@ function teamPage(ctx, { items, roles }) {
 
   return renderApp(ctx, {
     title: 'Team',
-    kicker: '05 / Workspace',
+    kicker: 'Workspace',
     heading: 'Team',
     sub: 'Who is on your team and which role they hold.',
     active: 'team',

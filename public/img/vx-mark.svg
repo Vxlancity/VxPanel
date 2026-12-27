@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="VxPanel">
+  <defs>
+    <linearGradient id="vx-mark-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d2228"/>
+      <stop offset="1" stop-color="#0a0c0f"/>
+    </linearGradient>
+    <linearGradient id="vx-mark-v" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d9f88f"/>
+      <stop offset="1" stop-color="#b4e04a"/>
+    </linearGradient>
+  </defs>
+  <rect x=".75" y=".75" width="38.5" height="38.5" rx="12" fill="url(#vx-mark-bg)" stroke="#2c323a" stroke-width="1.5"/>
+  <path d="M9.2 12 16.2 28.4 22.4 15.2" fill="none" stroke="url(#vx-mark-v)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m24.8 15.6 7.6 11m0-11-7.6 11" fill="none" stroke="#eef3ee" stroke-width="2.9" stroke-linecap="round"/>
+  <circle cx="31.2" cy="11.2" r="2.2" fill="#c8f169"/>
+</svg>

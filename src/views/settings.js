@@ -30,7 +30,7 @@ function profileTab(ctx, { values = {}, errors = {} }) {
   const { user, role } = ctx;
   const v = { name: values.name ?? user.name, email: values.email ?? user.email };
   const form = panel({
-    title: '01 / Your profile',
+    title: 'Your profile',
     tag: role.name,
     body: `<form class="form form--wide" method="post" action="/settings/profile" novalidate>
         ${csrfField(ctx.csrf)}
@@ -42,7 +42,7 @@ function profileTab(ctx, { values = {}, errors = {} }) {
       </form>`,
   });
   const info = panel({
-    title: '02 / Account',
+    title: 'Account',
     body: `<dl class="kv">
         <div><dt>Role</dt><dd>${badge(role.name, role.slug === 'owner' ? 'accent' : 'muted')}</dd></div>
         <div><dt>Member since</dt><dd>${esc(formatDate(user.createdAt, false))}</dd></div>
@@ -57,7 +57,7 @@ function profileTab(ctx, { values = {}, errors = {} }) {
 function passwordTab(ctx, { errors = {} } = {}) {
   return `<div class="grid grid--2 grid--wide-left">
     ${panel({
-      title: '01 / Change password',
+      title: 'Change password',
       tag: 'Signed out elsewhere',
       body: `<form class="form form--wide" method="post" action="/settings/password" novalidate autocomplete="off">
           ${csrfField(ctx.csrf)}
@@ -70,7 +70,7 @@ function passwordTab(ctx, { errors = {} } = {}) {
         </form>`,
     })}
     ${panel({
-      title: '02 / Good to know',
+      title: 'Good to know',
       body: `<ul class="tick-list">
           <li>${icon('check')}<span>Passwords are stored as salted scrypt hashes, never as plain text.</span></li>
           <li>${icon('check')}<span>After a change, all your other sessions are signed out.</span></li>
@@ -118,10 +118,10 @@ function apiTab(ctx, { keys, newKey = null, errors = {} }) {
   }
 
   return `${flash}
-    ${panel({ title: '01 / Your API keys', tag: `${keys.length} active`, body: listBody, className: 'panel--table' })}
+    ${panel({ title: 'Your API keys', tag: `${keys.length} active`, body: listBody, className: 'panel--table' })}
     <div class="grid grid--2">
       ${panel({
-        title: '02 / Create API key',
+        title: 'Create API key',
         body: `<form class="form" method="post" action="/settings/api-keys" novalidate>
             ${csrfField(ctx.csrf)}
             ${field({ label: 'Key name', name: 'name', required: true, maxlength: 60, placeholder: 'Monitoring script', error: errors.name || '', autocomplete: 'off' })}
@@ -130,7 +130,7 @@ function apiTab(ctx, { keys, newKey = null, errors = {} }) {
           <p class="panel-note">${icon('info')} Treat a key like a password. Do not put it in public code.</p>`,
       })}
       ${panel({
-        title: '03 / API endpoints',
+        title: 'API endpoints',
         tag: 'Read-only',
         body: `<p class="api-hint">Send the key as a bearer token:</p>
           <code class="inline-code api-code">Authorization: Bearer &lt;key&gt;</code>
@@ -145,7 +145,7 @@ function apiTab(ctx, { keys, newKey = null, errors = {} }) {
 
 function activityTab(ctx, { entries }) {
   return panel({
-    title: '01 / Your activity',
+    title: 'Your activity',
     tag: 'Last 50 actions',
     body: auditList(entries, { showActor: false }),
   });
@@ -168,7 +168,7 @@ function settingsPage(ctx, { tab = 'profile', data = {} }) {
 
   return renderApp(ctx, {
     title: 'Settings',
-    kicker: '06 / Workspace',
+    kicker: 'Workspace',
     heading: 'Settings',
     sub: subtitles[current],
     active: 'settings',

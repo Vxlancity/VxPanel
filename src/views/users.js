@@ -76,7 +76,7 @@ function usersPage(ctx, { items, q = '', page = 1, pages = 1, total = 0, adminMo
       });
 
   const body = panel({
-    title: '01 / Accounts',
+    title: 'Accounts',
     tag: `${total} ${total === 1 ? 'user' : 'users'}`,
     actions: search,
     body: tableBody,
@@ -90,7 +90,7 @@ function usersPage(ctx, { items, q = '', page = 1, pages = 1, total = 0, adminMo
 
   return renderApp(ctx, {
     title: adminMode ? 'User management' : 'Users',
-    kicker: adminMode ? '08 / Administration · Users' : '03 / Workspace',
+    kicker: adminMode ? 'Administration · Users' : 'Workspace',
     heading: 'Users',
     sub: 'Create accounts, assign roles and control who can sign in.',
     active: adminMode ? 'admin-users' : 'users',
@@ -106,7 +106,7 @@ function userCreatePage(ctx, { roles, values = {}, errors = {} }) {
     label: `${role.name} — ${role.permissions.length} permissions`,
   }));
   const body = panel({
-    title: '01 / New account',
+    title: 'New account',
     tag: 'Owner, Admin or permitted role',
     body: `<form class="form form--wide" method="post" action="/users" novalidate>
         ${csrfField(ctx.csrf)}
@@ -127,7 +127,7 @@ function userCreatePage(ctx, { roles, values = {}, errors = {} }) {
 
   return renderApp(ctx, {
     title: 'New user',
-    kicker: '03 / Users',
+    kicker: 'Users',
     heading: 'New user',
     sub: 'Create a panel account and set its role. Passwords are stored as scrypt hashes.',
     active: 'users',
@@ -170,7 +170,7 @@ function userEditPage(ctx, { target, targetRole, roles, roleOptions, errors = {}
   let passwordPanel = '';
   if (canEdit) {
     passwordPanel = panel({
-      title: '02 / Reset password',
+      title: 'Reset password',
       tag: 'Signed out after reset',
       body: `<form class="form form--wide" method="post" action="/users/${esc(target.id)}/password" novalidate autocomplete="off">
           ${csrfField(ctx.csrf)}
@@ -199,7 +199,7 @@ function userEditPage(ctx, { target, targetRole, roles, roleOptions, errors = {}
       ? `<form method="post" action="/users/${esc(target.id)}/delete" data-confirm="Delete ${esc(target.name)} permanently? This cannot be undone.">${csrfField(ctx.csrf)}<button class="btn btn-ghost btn-danger" type="submit">${icon('trash')} Delete user</button></form>`
       : '';
     dangerPanel = panel({
-      title: '03 / Account access',
+      title: 'Account access',
       tag: 'Careful',
       tagVariant: 'warn',
       body: `<div class="btn-row">${suspendForm}${deleteForm}</div>
@@ -223,13 +223,13 @@ function userEditPage(ctx, { target, targetRole, roles, roleOptions, errors = {}
 
   const body = `${head}
     ${noteList}
-    ${panel({ title: '01 / Account details', tag: targetRole ? targetRole.name : '', body: detailsForm })}
+    ${panel({ title: 'Account details', tag: targetRole ? targetRole.name : '', body: detailsForm })}
     ${passwordPanel}
     ${dangerPanel}`;
 
   return renderApp(ctx, {
     title: `Edit ${target.name}`,
-    kicker: adminMode ? '08 / Administration · Users' : '03 / Workspace',
+    kicker: adminMode ? 'Administration · Users' : 'Workspace',
     heading: target.name,
     sub: 'Edit this account, reset its password or change its access.',
     active,
