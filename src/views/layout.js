@@ -1,6 +1,7 @@
 'use strict';
 
 const { esc, icon, iconSprite, initials, csrfField, flashMessages } = require('./ui');
+const { demoServers } = require('../demoServers');
 
 /**
  * VxPanel navigation. The same list feeds the left rail (icons, labels and
@@ -42,6 +43,7 @@ const NAV = [
 function head(title, description = 'VxPanel – self-hosted game server panel') {
   return `<meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>${esc(title)} · VxPanel</title>
   <meta name="description" content="${esc(description)}">
   <meta name="theme-color" content="#0e1112">
@@ -112,6 +114,21 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
   crumbParts.push(`<span class="crumb-current">${esc(title)}</span>`);
   const crumbHtml = crumbParts.join('<span class="crumb-sep" aria-hidden="true">/</span>');
 
+  // Command palette data: every page the user can open, plus the sample servers.
+  const paletteItems = [];
+  for (const group of NAV) {
+    for (const item of group.items) {
+      if (item.perm && !can(item.perm)) continue;
+      paletteItems.push({ label: item.label, hint: `Page · ${group.group} · ${item.num}`, href: item.href });
+    }
+  }
+  if (can('servers.view')) {
+    for (const server of demoServers()) {
+      paletteItems.push({ label: server.name, hint: `Server preview · ${server.game}`, href: `/servers/${server.id}` });
+    }
+  }
+  const paletteJson = JSON.stringify(paletteItems).replace(/</g, '\\u003c').replace(/-->/g, '--\\u003e');
+
   // Title plate: a large index number from the kicker ("03 / Users" -> 03) sits beside the heading.
   const km = /^(\d+)\s*\/\s*(.+)$/.exec(String(kicker).trim());
   const plateIndex = km ? km[1] : '';
@@ -167,11 +184,17 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
       <div class="strip">
         <nav class="path" aria-label="Breadcrumb">${crumbHtml}</nav>
         <div class="strip-right">
+          <button class="icon-btn palette-open" type="button" data-palette-open aria-label="Search pages and servers" title="Search (Ctrl+K)">${icon('search')}<kbd class="palette-kbd mono">Ctrl K</kbd></button>
           <span class="pill pill--live"><span class="status-dot" aria-hidden="true"></span><span>Panel online</span></span>
           <a class="top-user" href="/settings" aria-label="Your profile">${esc(initials(user.name))}</a>
         </div>
       </div>
       <main id="main" class="content" tabindex="-1">
+        <div class="route-skeleton" data-route-skeleton aria-hidden="true">
+          <div class="sk-plate"><span class="sk sk-index"></span><span class="sk sk-title"></span><span class="sk sk-sub"></span></div>
+          <div class="sk-row"><span class="sk sk-card"></span><span class="sk sk-card"></span><span class="sk sk-card"></span><span class="sk sk-card"></span></div>
+          <div class="sk-row sk-row--2"><span class="sk sk-panel"></span><span class="sk sk-panel"></span></div>
+        </div>
         ${plate}
         ${flashMessages(query)}
         ${body}
@@ -186,6 +209,21 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
     ${dock}
     <button class="dock-item dock-menu" type="button" data-rail-toggle aria-controls="rail" aria-expanded="false" aria-label="Open the full menu">${icon('menu')}<span>Menu</span></button>
   </nav>
+  <div class="route-bar" aria-hidden="true"><span></span></div>
+  <div class="palette" data-palette hidden>
+    <div class="palette-scrim" data-palette-close></div>
+    <div class="palette-box" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div class="palette-bar">
+        ${icon('search')}
+        <input class="palette-input" type="text" data-palette-input placeholder="Jump to a page or server…" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-label="Search pages and servers" aria-controls="palette-list" aria-expanded="true" aria-autocomplete="list">
+        <button class="palette-esc mono" type="button" data-palette-close aria-label="Close search">Esc</button>
+      </div>
+      <ul class="palette-list" id="palette-list" data-palette-list role="listbox" aria-label="Results"></ul>
+      <p class="palette-empty" data-palette-empty hidden>No page or server matches that search.</p>
+      <p class="palette-foot mono"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></p>
+    </div>
+  </div>
+  <script type="application/json" id="vx-palette-data">${paletteJson}</script>
   <script src="/assets/js/app.js" defer></script>
 </body>
 </html>`;

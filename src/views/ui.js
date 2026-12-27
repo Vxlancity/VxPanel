@@ -200,9 +200,20 @@ function soonBlock({ title, text, tag = 'Coming soon', items = [] }) {
   </div>`;
 }
 
-function emptyState({ iconName = 'info', title, text, action = '' }) {
+// Small cut-corner SVG artworks that ship with the repo (public/img/empty).
+const EMPTY_ART = {
+  server: 'servers',
+  folder: 'files',
+  archive: 'backups',
+  activity: 'activity',
+  users: 'users',
+  key: 'key',
+};
+
+function emptyState({ iconName = 'info', title, text, action = '', art = '' }) {
+  const artName = art || EMPTY_ART[iconName] || 'generic';
   return `<div class="empty">
-    <span class="empty-icon">${icon(iconName)}</span>
+    <img class="empty-art" src="/assets/img/empty/${esc(artName)}.svg" width="160" height="96" alt="" loading="lazy">
     <h3 class="empty-title">${esc(title)}</h3>
     <p class="empty-text">${esc(text)}</p>
     ${action}

@@ -89,4 +89,293 @@
       }
     });
   });
+
+  // Loading state: show the cut-corner skeleton while the next page loads.
+  var navigating = false;
+  var navTimer = null;
+
+  function startNavigating() {
+    if (navigating) return;
+    navigating = true;
+    body.classList.add('is-navigating');
+    body.setAttribute('aria-busy', 'true');
+    navTimer = window.setTimeout(stopNavigating, 8000);
+  }
+
+  function stopNavigating() {
+    if (navTimer) window.clearTimeout(navTimer);
+    navTimer = null;
+    navigating = false;
+    body.classList.remove('is-navigating');
+    body.removeAttribute('aria-busy');
+  }
+
+  window.addEventListener('pageshow', stopNavigating);
+
+  document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+    if (!link) return;
+    if (link.target && link.target !== '_self') return;
+    if (link.hasAttribute('download')) return;
+    var href = link.getAttribute('href') || '';
+    if (!href || href.charAt(0) === '#' || /^(mailto:|tel:|javascript:)/i.test(href)) return;
+    if (link.origin !== window.location.origin) return;
+    if (link.pathname === window.location.pathname && link.search === window.location.search) return;
+    if (link.closest('[data-palette]')) return;
+    startNavigating();
+  });
+
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form || event.defaultPrevented || form.target) return;
+    startNavigating();
+  });
+
+  // Command palette: Ctrl+K (Cmd+K on a Mac) or the search button in the strip.
+  var palette = document.querySelector('[data-palette]');
+  if (palette) {
+    var paletteInput = palette.querySelector('[data-palette-input]');
+    var paletteList = palette.querySelector('[data-palette-list]');
+    var paletteEmpty = palette.querySelector('[data-palette-empty]');
+    var paletteDataNode = document.getElementById('vx-palette-data');
+    var paletteItems = [];
+    try {
+      paletteItems = JSON.parse(paletteDataNode ? paletteDataNode.textContent : '[]') || [];
+    } catch (err) {
+      paletteItems = [];
+    }
+    var paletteResults = [];
+    var paletteIndex = -1;
+    var paletteReturn = null;
+
+    var paintPaletteActive = function () {
+      var items = paletteList.querySelectorAll('.palette-item');
+      Array.prototype.forEach.call(items, function (item, index) {
+        var on = index === paletteIndex;
+        item.classList.toggle('is-active', on);
+        item.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (on && item.scrollIntoView) item.scrollIntoView({ block: 'nearest' });
+      });
+      if (paletteIndex >= 0) paletteInput.setAttribute('aria-activedescendant', 'palette-item-' + paletteIndex);
+      else paletteInput.removeAttribute('aria-activedescendant');
+    };
+
+    var closePalette = function () {
+      if (palette.hidden) return;
+      palette.hidden = true;
+      body.classList.remove('palette-shown');
+      if (paletteReturn && paletteReturn.focus) paletteReturn.focus();
+      paletteReturn = null;
+    };
+
+    var openPaletteItem = function (index) {
+      var item = paletteResults[index];
+      if (!item) return;
+      closePalette();
+      if (item.href === window.location.pathname + window.location.search) return;
+      startNavigating();
+      window.location.href = item.href;
+    };
+
+    var renderPalette = function () {
+      var words = String(paletteInput.value || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+      paletteResults = paletteItems.filter(function (item) {
+        var haystack = (item.label + ' ' + item.hint).toLowerCase();
+        return words.every(function (word) {
+          return haystack.indexOf(word) !== -1;
+        });
+      });
+      paletteList.textContent = '';
+      paletteIndex = paletteResults.length ? 0 : -1;
+      paletteResults.forEach(function (item, index) {
+        var li = document.createElement('li');
+        li.className = 'palette-item';
+        li.id = 'palette-item-' + index;
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', 'false');
+        var link = document.createElement('a');
+        link.href = item.href;
+        link.tabIndex = -1;
+        var label = document.createElement('span');
+        label.className = 'palette-item-label';
+        label.textContent = item.label;
+        var hint = document.createElement('span');
+        hint.className = 'palette-item-hint mono';
+        hint.textContent = item.hint;
+        link.appendChild(label);
+        link.appendChild(hint);
+        li.appendChild(link);
+        li.addEventListener('mousemove', function () {
+          if (paletteIndex !== index) {
+            paletteIndex = index;
+            paintPaletteActive();
+          }
+        });
+        li.addEventListener('click', function () {
+          openPaletteItem(index);
+        });
+        paletteList.appendChild(li);
+      });
+      paletteEmpty.hidden = paletteResults.length !== 0;
+      paintPaletteActive();
+    };
+
+    var openPalette = function () {
+      paletteReturn = document.activeElement;
+      palette.hidden = false;
+      body.classList.add('palette-shown');
+      paletteInput.value = '';
+      renderPalette();
+      window.setTimeout(function () {
+        paletteInput.focus();
+      }, 0);
+    };
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-palette-open]'), function (button) {
+      button.addEventListener('click', openPalette);
+    });
+    Array.prototype.forEach.call(palette.querySelectorAll('[data-palette-close]'), function (button) {
+      button.addEventListener('click', closePalette);
+    });
+
+    paletteInput.addEventListener('input', renderPalette);
+    paletteInput.addEventListener('keydown', function (event) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (paletteResults.length) paletteIndex = (paletteIndex + 1) % paletteResults.length;
+        paintPaletteActive();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (paletteResults.length) paletteIndex = (paletteIndex - 1 + paletteResults.length) % paletteResults.length;
+        paintPaletteActive();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        openPaletteItem(paletteIndex);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closePalette();
+      } else if (event.key === 'Tab') {
+        event.preventDefault();
+      }
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && String(event.key).toLowerCase() === 'k') {
+        event.preventDefault();
+        if (palette.hidden) openPalette();
+        else closePalette();
+      } else if (event.key === 'Escape' && !palette.hidden) {
+        closePalette();
+      }
+    });
+  }
+
+  // Console preview: level/text filter, local command history and the vxpanel easter egg.
+  Array.prototype.forEach.call(document.querySelectorAll('[data-console]'), function (root) {
+    var consoleBody = root.querySelector('[data-console-body]');
+    var consoleForm = root.querySelector('[data-console-form]');
+    var consoleInput = root.querySelector('#console-cmd');
+    var consoleSearch = root.querySelector('[data-console-search]');
+    var consoleEmpty = root.querySelector('[data-console-empty]');
+    var levelButtons = Array.prototype.slice.call(root.querySelectorAll('[data-console-level]'));
+    if (!consoleBody || !consoleForm || !consoleInput) return;
+    var activeLevel = 'all';
+    var history = [];
+    var historyAt = 0;
+
+    var applyConsoleFilter = function () {
+      var query = String((consoleSearch && consoleSearch.value) || '').trim().toLowerCase();
+      var visible = 0;
+      Array.prototype.forEach.call(consoleBody.querySelectorAll('.log-line'), function (line) {
+        var level = line.getAttribute('data-level') || 'info';
+        var text = (line.textContent || '').toLowerCase();
+        var show = (activeLevel === 'all' || level === activeLevel) && (!query || text.indexOf(query) !== -1);
+        line.hidden = !show;
+        if (show) visible += 1;
+      });
+      if (consoleEmpty) consoleEmpty.hidden = visible !== 0;
+    };
+
+    var timeNow = function () {
+      var now = new Date();
+      var pad = function (n) {
+        return String(n).padStart(2, '0');
+      };
+      return pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    };
+
+    var appendConsoleLine = function (level, src, text) {
+      var line = document.createElement('p');
+      line.className = 'log-line log-line--' + level;
+      line.setAttribute('data-level', level);
+      [['log-ts', timeNow()], ['log-level', level], ['log-src', src], ['log-msg', text]].forEach(function (pair) {
+        var span = document.createElement('span');
+        span.className = pair[0];
+        span.textContent = pair[1];
+        line.appendChild(span);
+      });
+      consoleBody.insertBefore(line, consoleEmpty || null);
+      applyConsoleFilter();
+      consoleBody.scrollTop = consoleBody.scrollHeight;
+    };
+
+    var appendConsoleTemplate = function (id) {
+      var template = document.getElementById(id);
+      if (!template) return;
+      Array.prototype.forEach.call(template.content.querySelectorAll('span[data-msg]'), function (span) {
+        appendConsoleLine(span.getAttribute('data-level') || 'info', span.getAttribute('data-src') || '[vxpanel]', span.getAttribute('data-msg') || '');
+      });
+    };
+
+    if (consoleSearch) consoleSearch.addEventListener('input', applyConsoleFilter);
+    levelButtons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        activeLevel = button.getAttribute('data-console-level') || 'all';
+        levelButtons.forEach(function (other) {
+          var on = other === button;
+          other.classList.toggle('is-active', on);
+          other.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        applyConsoleFilter();
+      });
+    });
+
+    var runConsoleCommand = function () {
+      var command = consoleInput.value.trim();
+      if (!command) return;
+      if (history[history.length - 1] !== command) history.push(command);
+      historyAt = history.length;
+      consoleInput.value = '';
+      appendConsoleLine('info', '[you]', '> ' + command);
+      if (command === 'vxpanel --help') appendConsoleTemplate('console-boot');
+      else if (command === 'vxpanel --version') appendConsoleTemplate('console-version');
+      else appendConsoleLine('warn', '[vxpanel]', 'No server is connected. "' + command + '" was not sent. Type vxpanel --help for the preview commands.');
+    };
+
+    consoleForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      runConsoleCommand();
+    });
+
+    consoleInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        // The real Send button stays disabled, so Enter runs the preview command here.
+        event.preventDefault();
+        runConsoleCommand();
+      } else if (event.key === 'ArrowUp') {
+        if (!history.length) return;
+        event.preventDefault();
+        if (historyAt > 0) historyAt -= 1;
+        consoleInput.value = history[historyAt] || '';
+      } else if (event.key === 'ArrowDown') {
+        if (!history.length) return;
+        event.preventDefault();
+        if (historyAt < history.length) historyAt += 1;
+        consoleInput.value = historyAt === history.length ? '' : history[historyAt] || '';
+      } else if (event.key === 'Escape') {
+        consoleInput.value = '';
+      }
+    });
+  });
 })();

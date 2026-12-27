@@ -7,6 +7,7 @@ const {
   statCard,
   auditList,
   soonBlock,
+  emptyState,
   permissionChips,
   formatUptime,
   badge,
@@ -28,7 +29,13 @@ function dashboardPage(ctx, data) {
   const serverStatus = panel({
     title: '01 / Server status',
     tag: 'Not connected',
-    body: `${soonBlock({
+    body: `${emptyState({
+      art: 'servers',
+      title: 'No server is connected yet',
+      text: 'As soon as Vxwings runs a node, your game servers show up here with a real status and live values.',
+    })}
+    <div class="hairline"></div>
+    ${soonBlock({
       title: 'Server management is coming soon',
       text: 'Vxwings, the node daemon that runs game servers, is not built yet. No servers are connected to this panel and no power controls are active.',
       tag: 'Coming soon',

@@ -13,6 +13,20 @@ const {
   pageTabs,
 } = require('./ui');
 const { demoServers, demoServer, SERVER_TABS } = require('../demoServers');
+const { serverSparkRow } = require('./charts');
+const { sampleConsoleLines, bootLines, versionLines } = require('../consolePreview');
+
+function logLine(line, ts = '') {
+  const time = ts || line.ts || '';
+  return `<p class="log-line log-line--${esc(line.level)}" data-level="${esc(line.level)}"><span class="log-ts">${esc(time)}</span><span class="log-level">${esc(line.level)}</span><span class="log-src">${esc(line.src)}</span><span class="log-msg">${esc(line.text)}</span></p>`;
+}
+
+function lineTemplate(id, lines) {
+  const spans = lines
+    .map((line) => `<span data-level="${esc(line.level)}" data-src="${esc(line.src)}" data-msg="${esc(line.text)}"></span>`)
+    .join('');
+  return `<template id="${esc(id)}">${spans}</template>`;
+}
 
 function serverMonogram(name) {
   return String(name)
@@ -41,6 +55,10 @@ function serversPage(ctx) {
           <div><dt>Memory</dt><dd>${esc(server.memory)}</dd></div>
           <div><dt>Disk</dt><dd>${esc(server.disk)}</dd></div>
         </dl>
+        <div class="server-card-sparks">
+          <p class="spark-caption mono"><span class="status-dot status-dot--demo" aria-hidden="true"></span>Demo values · not measured</p>
+          ${serverSparkRow(server, { compact: true })}
+        </div>
         <div class="server-card-foot">
           <span class="status-inline"><span class="status-dot status-dot--off" aria-hidden="true"></span> Not connected</span>
           <a class="btn btn-ghost btn-sm" href="/servers/${esc(server.id)}">Open preview ${icon('arrow')}</a>
@@ -57,7 +75,7 @@ function serversPage(ctx) {
         <h2 class="section-title">01 / Server list</h2>
         <span class="mono dim">${servers.length} samples · 0 live servers</span>
       </div>
-      <div class="server-grid">${cards}</div>
+      ${servers.length ? `<div class="server-grid">${cards}</div>` : emptyState({ art: 'servers', title: 'No servers yet', text: 'Server management arrives with Vxwings. As soon as a node is connected, your servers show up here.', action: `<button class="btn btn-ghost" type="button" disabled>${icon('plus')} New server</button>` })}
     </section>
 
     ${panel({
@@ -125,35 +143,56 @@ function overviewTab(server) {
       ${statCard({ label: 'CPU load', value: '—', note: 'No node data', tag: 'Preview', tagVariant: 'muted', iconName: 'cpu' })}
       ${statCard({ label: 'Memory', value: '—', note: `Allocated ${server.memory} when live`, tag: 'Preview', tagVariant: 'muted', iconName: 'activity' })}
     </div>
+    ${panel({
+      title: 'Demo resource curves',
+      tag: 'Demo · not measured',
+      tagVariant: 'muted',
+      body: `${serverSparkRow(server)}
+        <p class="panel-note">${icon('info')} Real CPU, memory and disk readings need a connected Vxwings node. Until then these calm curves are generated from the sample server data. They are not readings from a machine.</p>`,
+    })}
     <div class="grid grid--2">${power}${connection}</div>
     ${missing}`;
 }
 
-function consoleTab() {
-  return `<div class="console">
+function consoleTab(server, version) {
+  const lines = sampleConsoleLines(server);
+  return `<div class="console" data-console>
       <div class="console-bar">
         <span class="win-dots" aria-hidden="true"><span></span><span></span><span></span></span>
         <span class="console-title mono">vxpanel://console</span>
         ${badge('Preview', 'muted')}
       </div>
-      <div class="console-body mono" aria-label="Console preview">
-        <p><span class="dim">[vxpanel]</span> Console preview. No server is connected.</p>
-        <p><span class="dim">[vxpanel]</span> The live console arrives with Vxwings.</p>
-        <p><span class="dim">[vxpanel]</span> Commands are disabled until then.</p>
-        <p class="console-line"><span class="accent-dot">&gt;</span> <span class="console-caret" aria-hidden="true"></span></p>
+      <div class="console-tools">
+        <label class="console-search" for="console-filter">${icon('search')}<span class="sr-only">Filter log lines</span>
+          <input id="console-filter" type="search" placeholder="Search the log" autocomplete="off" data-console-search>
+        </label>
+        <div class="console-levels" role="group" aria-label="Log level filter">
+          <button class="console-chip mono is-active" type="button" data-console-level="all" aria-pressed="true">All</button>
+          <button class="console-chip console-chip--info mono" type="button" data-console-level="info" aria-pressed="false">Info</button>
+          <button class="console-chip console-chip--warn mono" type="button" data-console-level="warn" aria-pressed="false">Warn</button>
+          <button class="console-chip console-chip--error mono" type="button" data-console-level="error" aria-pressed="false">Error</button>
+        </div>
       </div>
-      <form class="console-form" action="#" method="get">
-        <label class="sr-only" for="console-cmd">Console command</label>
-        <input class="input input--mono" id="console-cmd" type="text" placeholder="Server console is coming soon" disabled>
-        <button class="btn btn-primary" type="button" disabled>Send</button>
+      <div class="console-body mono" data-console-body aria-label="Console preview" tabindex="0">
+        ${lines.map((line) => logLine(line)).join('')}
+        <p class="log-empty" data-console-empty hidden>No log lines match this filter.</p>
+      </div>
+      <form class="console-form" data-console-form action="#" method="get" autocomplete="off">
+        <label class="sr-only" for="console-cmd">Preview command line</label>
+        <span class="console-prompt mono" aria-hidden="true">&gt;</span>
+        <input class="input input--mono" id="console-cmd" type="text" placeholder="Preview command line · type vxpanel --help" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="console-hint">
+        <button class="btn btn-primary" type="submit" disabled title="No server is connected">Send</button>
       </form>
+      <p class="console-hint" id="console-hint">${icon('info')} Preview command line: nothing is sent to a server. Use ↑ and ↓ for your command history. Type <code>vxpanel --help</code>.</p>
+      ${lineTemplate('console-boot', bootLines(version))}
+      ${lineTemplate('console-version', versionLines(version))}
     </div>
     ${panel({
       title: '01 / What is missing',
       tag: 'Coming soon',
       body: soonBlock({
         title: 'Live console is coming soon',
-        text: 'Vxwings will stream server output here and will pass commands to the server. This view only shows how it will look.',
+        text: 'Vxwings will stream server output here and will pass commands to the server. This view only shows how it will look. The lines above are samples, not server output.',
         items: ['Live output from the server', 'Send commands to the server', 'Command history'],
       }),
     })}`;
@@ -235,6 +274,7 @@ function settingsTab(server) {
 }
 
 function serverDetailPage(ctx, server, tab) {
+  const version = ctx.config.version;
   const activeTab = SERVER_TABS.some((t) => t.id === tab) ? tab : 'overview';
   const tabs = SERVER_TABS.map((t) => ({
     id: t.id,
@@ -245,7 +285,7 @@ function serverDetailPage(ctx, server, tab) {
   }));
 
   let content;
-  if (activeTab === 'console') content = consoleTab();
+  if (activeTab === 'console') content = consoleTab(server, version);
   else if (activeTab === 'files') content = filesTab();
   else if (activeTab === 'backups') content = backupsTab();
   else if (activeTab === 'settings') content = settingsTab(server);
