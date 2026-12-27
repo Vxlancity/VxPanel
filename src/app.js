@@ -41,7 +41,7 @@ function securityHeaders(req, res, next) {
   next();
 }
 
-function createApp({ config, store }) {
+function createApp({ config, store, updater }) {
   if (!store.db) store.load();
   const app = express();
   app.disable('x-powered-by');
@@ -76,6 +76,7 @@ function createApp({ config, store }) {
   app.use(csrfMiddleware);
 
   const deps = { app, store, config, limiters, flash };
+  if (updater) deps.updater = updater;
   registerApi(app, deps);
   registerLogin(app, deps);
   registerDashboard(app, deps);

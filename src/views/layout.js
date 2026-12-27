@@ -35,6 +35,7 @@ const NAV = [
       { href: '/admin/users', label: 'User management', num: '08', icon: 'users', active: 'admin-users', perm: 'users.view', dock: false },
       { href: '/admin/roles', label: 'Role management', num: '09', icon: 'shield', active: 'admin-roles', perm: 'roles.view', dock: false },
       { href: '/admin/system', label: 'System status', num: '10', icon: 'cpu', active: 'admin-system', perm: 'admin.system', dock: false },
+      { href: '/admin/update', label: 'Panel update', num: '', icon: 'rotate', active: 'admin-update', perm: 'admin.system', dock: false },
       { href: '/admin/audit', label: 'Activity log', num: '11', icon: 'activity', active: 'admin-audit', perm: 'audit.view', dock: false },
     ],
   },

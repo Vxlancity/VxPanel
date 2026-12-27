@@ -378,4 +378,108 @@
       }
     });
   });
+
+  // Panel updater: check and update run in the background, the page polls the status endpoint.
+  var updater = document.querySelector('[data-updater]');
+  if (updater) {
+    var statusUrl = updater.getAttribute('data-status-url') || '/admin/update/status';
+    var pollTimer = null;
+    var tokenInput = updater.querySelector('input[name="_csrf"]');
+    var csrfToken = tokenInput ? tokenInput.value : '';
+
+    var setText = function (selector, text) {
+      var el = document.querySelector(selector);
+      if (el) el.textContent = text;
+    };
+
+    var renderUpdate = function (payload) {
+      if (!payload || !payload.summary) return;
+      var s = payload.summary;
+      var pill = document.querySelector('[data-update-pill]');
+      if (pill) {
+        pill.className = 'badge badge--' + s.tone + ' update-pill';
+        pill.textContent = s.statusLabel;
+      }
+      setText('[data-update-message]', s.message);
+      setText('[data-update-installed]', s.installedLine);
+      setText('[data-update-latest]', s.latestLine);
+      setText('[data-update-release]', s.releaseLine);
+      setText('[data-update-checked]', s.checkedLine);
+      setText('[data-update-log]', s.logText);
+      var restart = document.querySelector('[data-update-restart]');
+      if (restart) {
+        restart.hidden = !payload.restartRequired;
+        if (payload.restartText) setText('[data-update-restart-text]', payload.restartText);
+        var code = restart.querySelector('code');
+        if (code && payload.restartCommand) code.textContent = payload.restartCommand;
+      }
+      var checkBtn = document.querySelector('[data-update-check-btn]');
+      if (checkBtn) checkBtn.disabled = !s.canCheck;
+      var applyBtn = document.querySelector('[data-update-apply-btn]');
+      if (applyBtn) applyBtn.disabled = !s.canApply;
+    };
+
+    var pollUpdate = function () {
+      window.clearTimeout(pollTimer);
+      window
+        .fetch(statusUrl, { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+        .then(function (res) {
+          return res.ok ? res.json() : null;
+        })
+        .then(function (payload) {
+          if (!payload) return;
+          renderUpdate(payload);
+          if (payload.summary && payload.summary.busy) pollTimer = window.setTimeout(pollUpdate, 900);
+        })
+        .catch(function () {
+          pollTimer = window.setTimeout(pollUpdate, 2500);
+        });
+    };
+
+    var postUpdate = function (url) {
+      window
+        .fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+          credentials: 'same-origin',
+          body: new URLSearchParams({ _csrf: csrfToken }),
+        })
+        .then(function (res) {
+          return res
+            .json()
+            .catch(function () {
+              return null;
+            });
+        })
+        .then(function (payload) {
+          if (payload && payload.state) renderUpdate(payload.state);
+          if (payload && payload.error) setText('[data-update-message]', payload.error);
+          if (payload && payload.busy) setText('[data-update-message]', 'An update task is already running. Wait until it finishes.');
+          pollUpdate();
+        })
+        .catch(function () {
+          setText('[data-update-message]', 'The panel could not be reached. Reload the page and try again.');
+        });
+    };
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-update-check]'), function (form) {
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        postUpdate(form.getAttribute('action') || '/admin/update/check');
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-update-apply]'), function (form) {
+      form.addEventListener('submit', function (event) {
+        // The shared data-confirm handler above already asked; stop when it was cancelled.
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        postUpdate(form.getAttribute('action') || '/admin/update/apply');
+      });
+    });
+
+    // The page was opened while a task was running: keep the status fresh.
+    var initialPill = document.querySelector('[data-update-pill]');
+    if (initialPill && /^(Checking|Downloading|Installing)$/.test(initialPill.textContent || '')) pollUpdate();
+  }
 })();

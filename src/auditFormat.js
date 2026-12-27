@@ -20,6 +20,8 @@ const ACTION_LABELS = {
   'apikey.create': 'Created API key',
   'apikey.revoke': 'Revoked API key',
   'settings.update': 'Changed panel settings',
+  'update.check': 'Checked for panel updates',
+  'update.apply': 'Installed panel update',
 };
 
 const ACTION_GROUPS = [
@@ -30,6 +32,7 @@ const ACTION_GROUPS = [
   { value: 'profile.', label: 'Profile and password', prefix: true },
   { value: 'apikey.', label: 'API keys', prefix: true },
   { value: 'settings.', label: 'Panel settings', prefix: true },
+  { value: 'update.', label: 'Panel updates', prefix: true },
 ];
 
 function actionLabel(action) {
@@ -40,6 +43,7 @@ function actionTone(action) {
   if (typeof action !== 'string') return 'muted';
   if (action === 'auth.login_failed') return 'danger';
   if (action.startsWith('user.suspend') || action.startsWith('user.delete') || action.startsWith('role.delete') || action.startsWith('apikey.revoke')) return 'warn';
+  if (action === 'update.apply') return 'accent';
   if (action.startsWith('auth.')) return 'muted';
   return 'accent';
 }

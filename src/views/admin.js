@@ -51,6 +51,7 @@ function adminOverviewPage(ctx, { info, counts, recent }) {
         ${can('roles.manage') ? `<a class="quick-link" href="/roles/new">${icon('shield')}<span><strong>New role</strong><span>Bundle permissions</span></span></a>` : ''}
         ${can('team.view') ? `<a class="quick-link" href="/team">${icon('team')}<span><strong>Team</strong><span>Change member roles</span></span></a>` : ''}
         ${can('audit.view') ? `<a class="quick-link" href="/admin/audit">${icon('activity')}<span><strong>Activity log</strong><span>All panel actions</span></span></a>` : ''}
+        ${can('admin.system') ? `<a class="quick-link" href="/admin/update">${icon('rotate')}<span><strong>Panel update</strong><span>Check GitHub and update</span></span></a>` : ''}
       </div>`,
   });
 
@@ -249,4 +250,80 @@ function adminAuditPage(ctx, { entries, total, group = '', q = '', page = 1, pag
   });
 }
 
-module.exports = { adminOverviewPage, adminSystemPage, adminAuditPage };
+function adminUpdatePage(ctx, { state, summary }) {
+  const { query } = ctx;
+  const err = query && query.err;
+  const errText =
+    err === 'busy'
+      ? 'An update task is already running. Wait until it finishes.'
+      : err === 'no-update'
+        ? 'No newer version is known. Press “Check for updates” first.'
+        : err === 'confirm'
+          ? 'Confirm the update before it starts.'
+          : '';
+
+  const versionPanel = panel({
+    title: 'Installed version',
+    tag: 'Live',
+    tagVariant: 'accent',
+    body: `<dl class="kv">
+        <div><dt>Installed version</dt><dd class="mono" data-update-installed>${esc(summary.installedLine)}</dd></div>
+        <div><dt>Newest version on GitHub</dt><dd class="mono" data-update-latest>${esc(summary.latestLine)}</dd></div>
+        <div><dt>Newest release</dt><dd class="mono" data-update-release>${esc(summary.releaseLine)}</dd></div>
+        <div><dt>Update source</dt><dd class="mono">${esc(state.source)}</dd></div>
+        <div><dt>Last check</dt><dd class="mono" data-update-checked>${esc(summary.checkedLine)}</dd></div>
+      </dl>
+      <p class="panel-note">${icon('info')} The check reads package.json from the public GitHub repository. It never invents a version: if GitHub cannot be reached, the page says so.</p>`,
+  });
+
+  const checkForm = `<form method="post" action="/admin/update/check" data-update-check>${csrfField(ctx.csrf)}<button class="btn btn-ghost" type="submit" data-update-check-btn${summary.canCheck ? '' : ' disabled'}>${icon('rotate')} Check for updates</button></form>`;
+  const applyForm = `<form method="post" action="/admin/update/apply" data-update-apply data-confirm="Install the newest VxPanel version now? The updater pulls the code from GitHub into the panel folder and runs npm install --omit=dev. Restart the panel afterwards.">${csrfField(ctx.csrf)}<input type="hidden" name="confirm" value="1"><button class="btn btn-primary" type="submit" data-update-apply-btn${summary.canApply ? '' : ' disabled'}>${icon('arrow')} Update now</button></form>`;
+
+  const statusPanel = panel({
+    title: 'Update status',
+    tag: 'Live',
+    tagVariant: 'accent',
+    body: `<div class="update-status" data-updater data-status-url="/admin/update/status">
+        <div class="update-status-head">
+          <span class="badge badge--${esc(summary.tone)} update-pill" data-update-pill>${esc(summary.statusLabel)}</span>
+          <p class="update-message" data-update-message role="status" aria-live="polite">${esc(summary.message)}</p>
+        </div>
+        <div class="update-actions">${checkForm}${applyForm}</div>
+        <p class="update-restart" data-update-restart${state.restartRequired ? '' : ' hidden'}>${icon('warning')}<span><strong>Restart required.</strong> <span data-update-restart-text>${esc(state.restartText || '')}</span> <code>${esc(state.restartCommand || 'sudo systemctl restart vxpanel')}</code></span></p>
+      </div>`,
+  });
+
+  const logPanel = panel({
+    title: 'Updater log',
+    tag: 'Last run',
+    body: `<pre class="update-log mono" data-update-log tabindex="0">${esc(summary.logText)}</pre>`,
+  });
+
+  const aboutPanel = panel({
+    title: 'What the updater does',
+    body: `<ol class="update-steps">
+        <li><strong>Checks GitHub.</strong> Reads the version from package.json on the main branch of Vxlancity/VxPanel.</li>
+        <li><strong>Stops on local changes.</strong> The folder must be a clean git checkout on main. Otherwise the run fails and says why.</li>
+        <li><strong>Pulls fast-forward only.</strong> git fetch and git pull --ff-only on main, then npm install --omit=dev.</li>
+        <li><strong>Keeps your data.</strong> .env and data/db.json are ignored by git and are verified unchanged after the run.</li>
+        <li><strong>Never restarts itself.</strong> When the update is in place, the panel says “Restart required” and shows the restart command.</li>
+      </ol>`,
+  });
+
+  const body = `${errText ? alertBox('error', errText) : ''}
+    <div class="grid grid--2 update-grid">${versionPanel}${statusPanel}</div>
+    ${logPanel}
+    ${aboutPanel}`;
+
+  return renderApp(ctx, {
+    title: 'Panel update',
+    kicker: 'Administration',
+    heading: 'Panel update',
+    sub: 'Check GitHub for a newer VxPanel version and install it from here. Updates run in the background and show their status and log.',
+    active: 'admin-update',
+    crumbs: [{ href: '/admin', label: 'Admin' }, 'Panel update'],
+    body,
+  });
+}
+
+module.exports = { adminOverviewPage, adminSystemPage, adminAuditPage, adminUpdatePage };

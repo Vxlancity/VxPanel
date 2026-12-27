@@ -3,9 +3,10 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const { requirePerm } = require('../guards');
-const { adminOverviewPage, adminSystemPage, adminAuditPage } = require('../views/admin');
+const { adminOverviewPage, adminSystemPage, adminAuditPage, adminUpdatePage } = require('../views/admin');
 const { ACTION_GROUPS, matchesGroup } = require('../auditFormat');
 const { recordAudit } = require('../audit');
+const { createUpdater, describeState, BUSY_STATUSES } = require('../updater');
 const { LOGIN_ACCOUNT_MAX, LOGIN_WINDOW_MS } = require('./auth');
 
 const AUDIT_PAGE_SIZE = 25;
@@ -61,6 +62,13 @@ function runtimeInfo(store, config) {
 
 function registerAdmin(app, deps) {
   const { store, config } = deps;
+  const updater = deps.updater || createUpdater({ root: config.root, version: config.version });
+  const isBusy = () => BUSY_STATUSES.includes(updater.snapshot().status);
+  const wantsJson = (req) => req.query.format === 'json' || String(req.get('accept') || '').includes('application/json');
+  const updatePayload = () => {
+    const state = updater.snapshot();
+    return { ...state, summary: describeState(state) };
+  };
 
   app.get('/admin', requirePerm('admin.view'), (req, res) => {
     const ctx = req.ctx;
@@ -99,6 +107,63 @@ function registerAdmin(app, deps) {
       });
     }
     return res.redirect('/admin/system?ok=settings-updated');
+  });
+
+  app.get('/admin/update', requirePerm('admin.system'), (req, res) => {
+    const state = updater.snapshot();
+    res.type('html').send(adminUpdatePage(req.ctx, { state, summary: describeState(state) }));
+  });
+
+  app.get('/admin/update/status', requirePerm('admin.system'), (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(updatePayload());
+  });
+
+  app.post('/admin/update/check', requirePerm('admin.system'), (req, res) => {
+    if (isBusy()) {
+      if (wantsJson(req)) return res.status(409).json({ ok: false, busy: true });
+      return res.redirect('/admin/update?err=busy');
+    }
+    updater
+      .check()
+      .then((result) => {
+        const state = result.state;
+        const detail = state.error
+          ? `Check failed: ${state.error}`
+          : state.updateAvailable
+            ? `Update available: v${state.latestVersion} (installed v${state.currentVersion})`
+            : `Up to date on v${state.currentVersion}`;
+        recordAudit(store, req, { action: 'update.check', targetType: 'panel', targetLabel: 'Panel update', detail });
+      })
+      .catch(() => {});
+    if (wantsJson(req)) return res.status(202).json({ ok: true, state: updatePayload() });
+    return res.redirect('/admin/update');
+  });
+
+  app.post('/admin/update/apply', requirePerm('admin.system'), (req, res) => {
+    if (req.body.confirm !== '1') {
+      if (wantsJson(req)) return res.status(400).json({ ok: false, error: 'Confirm the update before it starts.' });
+      return res.redirect('/admin/update?err=confirm');
+    }
+    if (isBusy()) {
+      if (wantsJson(req)) return res.status(409).json({ ok: false, busy: true });
+      return res.redirect('/admin/update?err=busy');
+    }
+    if (updater.snapshot().updateAvailable !== true) {
+      const error = 'No newer version is known. Press “Check for updates” first.';
+      if (wantsJson(req)) return res.status(409).json({ ok: false, error });
+      return res.redirect('/admin/update?err=no-update');
+    }
+    updater
+      .apply()
+      .then((result) => {
+        const state = result.state;
+        const detail = state.status === 'done' ? `Installed v${state.currentVersion} (restart required)` : `Update failed: ${state.error}`;
+        recordAudit(store, req, { action: 'update.apply', targetType: 'panel', targetLabel: 'Panel update', detail });
+      })
+      .catch(() => {});
+    if (wantsJson(req)) return res.status(202).json({ ok: true, state: updatePayload() });
+    return res.redirect('/admin/update');
   });
 
   app.get('/admin/audit', requirePerm('audit.view'), (req, res) => {

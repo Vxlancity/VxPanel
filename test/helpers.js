@@ -95,7 +95,7 @@ class Client {
   }
 }
 
-async function startTestServer(envOverrides = {}) {
+async function startTestServer(envOverrides = {}, options = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vxpanel-test-'));
   const config = loadConfig({
     NODE_ENV: 'test',
@@ -105,7 +105,7 @@ async function startTestServer(envOverrides = {}) {
     ...envOverrides,
   });
   const store = new Store(dataDir).load();
-  const built = createApp({ config, store });
+  const built = createApp({ config, store, updater: options.updater });
   const server = http.createServer(built.app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
