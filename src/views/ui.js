@@ -71,6 +71,7 @@ function iconSprite() {
     carets: '<path d="m7 6.5 5 5.5-5 5.5M13 6.5l5 5.5-5 5.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="1.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
+    'arrow-left': '<path d="M20 12H5M11 6l-6 6 6 6"/>',
     arrow: '<path d="M4 12h15M13 6l6 6-6 6"/>',
     'arrow-up-right': '<path d="M7 17 17 7M8 7h9v9"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',

@@ -6,7 +6,7 @@ const { requirePerm } = require('../guards');
 const { adminOverviewPage, adminSystemPage, adminAuditPage, adminUpdatePage } = require('../views/admin');
 const { ACTION_GROUPS, matchesGroup } = require('../auditFormat');
 const { recordAudit } = require('../audit');
-const { createUpdater, describeState, BUSY_STATUSES } = require('../updater');
+const { createUpdater, describeState, normalizeChannel, CHANNEL_LABELS, BUSY_STATUSES } = require('../updater');
 const { LOGIN_ACCOUNT_MAX, LOGIN_WINDOW_MS } = require('./auth');
 
 const AUDIT_PAGE_SIZE = 25;
@@ -62,12 +62,18 @@ function runtimeInfo(store, config) {
 
 function registerAdmin(app, deps) {
   const { store, config } = deps;
-  const updater = deps.updater || createUpdater({ root: config.root, version: config.version });
+  const storedChannel = () => normalizeChannel(store.getSettings().updateChannel);
+  const updater = deps.updater || createUpdater({ root: config.root, version: config.version, channel: storedChannel() });
   const isBusy = () => BUSY_STATUSES.includes(updater.snapshot().status);
   const wantsJson = (req) => req.query.format === 'json' || String(req.get('accept') || '').includes('application/json');
   const updatePayload = () => {
     const state = updater.snapshot();
     return { ...state, summary: describeState(state) };
+  };
+  // Every update request works on the channel that is saved in the data file.
+  const useStoredChannel = () => {
+    if (!isBusy()) updater.setChannel(storedChannel());
+    return storedChannel();
   };
 
   app.get('/admin', requirePerm('admin.view'), (req, res) => {
@@ -110,13 +116,40 @@ function registerAdmin(app, deps) {
   });
 
   app.get('/admin/update', requirePerm('admin.system'), (req, res) => {
+    useStoredChannel();
     const state = updater.snapshot();
     res.type('html').send(adminUpdatePage(req.ctx, { state, summary: describeState(state) }));
   });
 
   app.get('/admin/update/status', requirePerm('admin.system'), (req, res) => {
+    useStoredChannel();
     res.setHeader('Cache-Control', 'no-store');
     res.json(updatePayload());
+  });
+
+  app.post('/admin/update/channel', requirePerm('admin.system'), (req, res) => {
+    const raw = typeof req.body.channel === 'string' ? req.body.channel.trim().toLowerCase() : '';
+    if (!['stable', 'nightly'].includes(raw)) {
+      if (wantsJson(req)) return res.status(400).json({ ok: false, error: 'Unknown update channel. Use stable or nightly.' });
+      return res.redirect('/admin/update?err=channel');
+    }
+    if (isBusy()) {
+      if (wantsJson(req)) return res.status(409).json({ ok: false, busy: true });
+      return res.redirect('/admin/update?err=busy');
+    }
+    const before = storedChannel();
+    if (raw !== before) {
+      store.updateSettings({ updateChannel: raw });
+      recordAudit(store, req, {
+        action: 'update.channel',
+        targetType: 'panel',
+        targetLabel: 'Panel update',
+        detail: `Update channel: ${CHANNEL_LABELS[before]} → ${CHANNEL_LABELS[raw]}`,
+      });
+    }
+    updater.setChannel(raw);
+    if (wantsJson(req)) return res.json({ ok: true, state: updatePayload() });
+    return res.redirect('/admin/update');
   });
 
   app.post('/admin/update/check', requirePerm('admin.system'), (req, res) => {
@@ -124,15 +157,16 @@ function registerAdmin(app, deps) {
       if (wantsJson(req)) return res.status(409).json({ ok: false, busy: true });
       return res.redirect('/admin/update?err=busy');
     }
+    const channel = useStoredChannel();
     updater
-      .check()
+      .check(channel)
       .then((result) => {
         const state = result.state;
         const detail = state.error
           ? `Check failed: ${state.error}`
           : state.updateAvailable
-            ? `Update available: v${state.latestVersion} (installed v${state.currentVersion})`
-            : `Up to date on v${state.currentVersion}`;
+            ? `Update available on ${CHANNEL_LABELS[channel]}: v${state.latestVersion} (installed v${state.currentVersion})`
+            : `Up to date on v${state.currentVersion} (${CHANNEL_LABELS[channel]})`;
         recordAudit(store, req, { action: 'update.check', targetType: 'panel', targetLabel: 'Panel update', detail });
       })
       .catch(() => {});
@@ -149,16 +183,20 @@ function registerAdmin(app, deps) {
       if (wantsJson(req)) return res.status(409).json({ ok: false, busy: true });
       return res.redirect('/admin/update?err=busy');
     }
-    if (updater.snapshot().updateAvailable !== true) {
-      const error = 'No newer version is known. Press “Check for updates” first.';
+    const channel = useStoredChannel();
+    if (updater.snapshot().updateAvailable !== true || updater.snapshot().checkedChannel !== channel) {
+      const error = 'No newer version is known for this channel. Press “Check for updates” first.';
       if (wantsJson(req)) return res.status(409).json({ ok: false, error });
       return res.redirect('/admin/update?err=no-update');
     }
     updater
-      .apply()
+      .apply(channel)
       .then((result) => {
         const state = result.state;
-        const detail = state.status === 'done' ? `Installed v${state.currentVersion} (restart required)` : `Update failed: ${state.error}`;
+        const detail =
+          state.status === 'done'
+            ? `Installed v${state.currentVersion} from ${CHANNEL_LABELS[channel]} (restart required)`
+            : `Update failed: ${state.error}`;
         recordAudit(store, req, { action: 'update.apply', targetType: 'panel', targetLabel: 'Panel update', detail });
       })
       .catch(() => {});

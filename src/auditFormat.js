@@ -22,6 +22,7 @@ const ACTION_LABELS = {
   'settings.update': 'Changed panel settings',
   'update.check': 'Checked for panel updates',
   'update.apply': 'Installed panel update',
+  'update.channel': 'Changed update channel',
 };
 
 const ACTION_GROUPS = [

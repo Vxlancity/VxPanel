@@ -35,7 +35,7 @@ test('panel pages use the new top bar, logo and navigation without number plates
   const c = srv.client();
   await c.login('owner@example.com', OWNER_PASSWORD);
 
-  const pages = ['/', '/servers', '/servers/demo-survival', '/servers/demo-survival?tab=console', '/users', '/roles', '/team', '/settings', '/settings?tab=api', '/admin'];
+  const pages = ['/', '/servers', '/servers/demo-survival', '/servers/demo-survival?tab=console', '/users', '/roles', '/team', '/settings', '/settings?tab=api'];
   for (const pathname of pages) {
     const res = await c.get(pathname);
     assert.equal(res.status, 200, pathname);
@@ -45,14 +45,15 @@ test('panel pages use the new top bar, logo and navigation without number plates
     for (const oldMarker of ['rail-num', 'plate-index']) {
       assert.equal(res.text.includes(oldMarker), false, `${pathname} drops ${oldMarker}`);
     }
+    assert.equal(res.text.includes('class="subnav"'), false, `${pathname} has no admin subnav under the top bar`);
     const text = res.text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
     assert.doesNotMatch(text, /\b\d{2} \/ [A-Z]/, `${pathname} has no numbered section titles`);
     assert.match(res.text, /Made by Vxlancity/);
   }
 
   const admin = await c.get('/admin');
-  assert.ok(admin.text.includes('class="subnav"'), 'admin area shows the administration subnav');
   assert.ok(admin.text.includes('VxPanel License 1.0'), 'license stays in the admin footer');
+  assert.ok(admin.text.includes('VxPanel v1.1.0'), 'admin shows the current panel version');
 });
 
 test('redesign CSS is scoped to panel pages and drops cut corners', () => {
@@ -104,4 +105,57 @@ test('redesign CSS is scoped to panel pages and drops cut corners', () => {
     assert.doesNotMatch(art.replace('xmlns="http://www.w3.org/2000/svg"', ''), /https?:\/\//, `${name}.svg has no external references`);
     assert.ok(art.includes('rx='), `${name}.svg uses rounded shapes`);
   }
+});
+
+test('the admin area is a separate sub-panel with its own sidebar', async (t) => {
+  const srv = await startTestServer();
+  t.after(() => srv.close());
+  await srv.addUser({ name: 'Ada Owner', email: 'owner@example.com', password: OWNER_PASSWORD, roleSlug: 'owner' });
+  await srv.addUser({ name: 'Mia Member', email: 'member@example.com', password: 'member-password-123', roleSlug: 'member' });
+  const owner = srv.client();
+  await owner.login('owner@example.com', OWNER_PASSWORD);
+  const member = srv.client();
+  await member.login('member@example.com', 'member-password-123');
+
+  const adminPages = ['/admin', '/admin/users', '/admin/roles', '/admin/system', '/admin/update', '/admin/audit'];
+  for (const pathname of adminPages) {
+    const res = await owner.get(pathname);
+    assert.equal(res.status, 200, pathname);
+    for (const marker of ['class="app-html admin-html"', 'class="app-body admin-body"', 'class="admin-side"', 'class="admin-nav"', 'admin-nav-item', 'Admin area', 'Back to panel', 'data-admin-toggle', 'data-admin-close', '/assets/img/vx-mark.svg', 'href="/"', 'Made by Vxlancity', 'VxPanel License 1.0', 'VxPanel v1.1.0', 'id="vx-palette-data"']) {
+      assert.ok(res.text.includes(marker), `${pathname} has ${marker}`);
+    }
+    for (const panelMarker of ['class="topbar"', 'class="dock"', 'class="rail-scrim"', 'class="subnav"', 'data-rail-toggle']) {
+      assert.equal(res.text.includes(panelMarker), false, `${pathname} has no panel chrome (${panelMarker})`);
+    }
+    const side = /<nav class="admin-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text);
+    assert.ok(side, `${pathname} has the admin sidebar`);
+    const labels = [...side[1].matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
+    assert.deepEqual(labels, ['Admin overview', 'User management', 'Role management', 'System status', 'Panel update', 'Activity log'], `${pathname} sidebar lists only admin pages`);
+    assert.ok(res.text.includes('class="admin-back" href="/"'), `${pathname} links back to the panel`);
+    assert.match(res.text, /<a class="admin-nav-item is-active" href="\/admin[^"]*" aria-current="page">/, `${pathname} marks its entry in the admin sidebar`);
+  }
+  const overview = await owner.get('/admin');
+  assert.ok(overview.text.includes('href="/admin/update"'), 'overview quick-links to the updater');
+  const userDetail = await owner.get('/admin/users?q=ada');
+  assert.ok(userDetail.text.includes('class="admin-side"'), 'admin user management stays in the admin area');
+
+  // Owner: the normal panel drawer has one Admin entry that opens the admin area.
+  const home = await owner.get('/');
+  assert.ok(home.text.includes('href="/admin"'), 'panel has the Admin entry');
+  assert.match(home.text, /class="rail-item rail-item--admin" href="\/admin">[\s\S]*?<span class="rail-label">Admin<\/span>/);
+  assert.match(home.text, /class="topnav-item" href="\/admin">[\s\S]*?<span>Admin<\/span>/);
+  assert.equal(home.text.includes('href="/admin/users"'), false, 'admin pages are not listed in the normal panel drawer');
+  assert.equal(home.text.includes('rail-num'), false);
+
+  // Members see no Admin entry and get 403 on every admin URL.
+  const memberHome = await member.get('/');
+  assert.equal(memberHome.status, 200);
+  assert.equal(memberHome.text.includes('rail-item--admin'), false);
+  assert.equal(/class="topnav-item" href="\/admin"/.test(memberHome.text), false);
+  for (const pathname of [...adminPages, '/admin/update/status']) {
+    assert.equal((await member.get(pathname)).status, 403, pathname);
+  }
+  const denied = await member.get('/admin/update');
+  assert.equal(denied.status, 403);
+  assert.match(denied.text, /Made by Vxlancity/, '403 page keeps the credit');
 });

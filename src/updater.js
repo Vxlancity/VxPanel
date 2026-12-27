@@ -6,14 +6,18 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
 /**
- * Panel updater.
+ * Panel updater with two channels.
  *
- * The check reads package.json from the public Vxlancity/VxPanel repository on
- * GitHub. The update pulls the same branch into the panel folder, then runs
- * `npm install --omit=dev`. It never touches .env or data/db.json: both are
- * ignored by git, and the updater refuses to run if the remote tree tracks
- * them. The panel process is not restarted from inside itself; the result says
- * "Restart required" with the command to run.
+ * Stable  – the newest version tag (GitHub tag like v1.1.0) in the public
+ *           Vxlancity/VxPanel repository. The update checks out that tag on
+ *           the main branch.
+ * Nightly – the newest commit on main, including unfinished test versions.
+ *           The update fast-forwards the main branch.
+ *
+ * Both channels refuse to run when the folder is not a clean git checkout on
+ * main, and never touch .env or data/db.json. The panel process is not
+ * restarted from inside itself; the result says "Restart required" with the
+ * command to run and keeps the previous commit for a rollback.
  */
 
 const REPO = 'Vxlancity/VxPanel';
@@ -22,12 +26,24 @@ const API_BASE = 'https://api.github.com';
 const MAX_LOG = 4000;
 const STATUSES = ['idle', 'checking', 'downloading', 'installing', 'done', 'failed'];
 const BUSY_STATUSES = ['checking', 'downloading', 'installing'];
+const CHANNELS = ['stable', 'nightly'];
+const CHANNEL_LABELS = { stable: 'Stable', nightly: 'Nightly' };
+
+function normalizeChannel(value) {
+  return CHANNELS.includes(value) ? value : 'stable';
+}
 
 function parseVersion(value) {
   if (typeof value !== 'string') return null;
   const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(value.trim());
   if (!match) return null;
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]), prerelease: match[4] || '' };
+}
+
+function cleanVersion(value) {
+  const parsed = parseVersion(value);
+  if (!parsed) return null;
+  return `${parsed.major}.${parsed.minor}.${parsed.patch}${parsed.prerelease ? `-${parsed.prerelease}` : ''}`;
 }
 
 /** Compare two version strings. Returns -1, 0, 1, or null for invalid input. */
@@ -76,6 +92,11 @@ const STATUS_LABELS = {
   failed: 'Failed',
 };
 
+const CHANNEL_NOTES = {
+  stable: 'Stable uses the newest release tag (for example v1.1.0) in the GitHub repository.',
+  nightly: 'Nightly follows every new commit on main, including test versions that are not finished. Use Stable for releases.',
+};
+
 function shortDate(iso) {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -84,9 +105,15 @@ function shortDate(iso) {
   return `${String(date.getUTCDate()).padStart(2, '0')} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
+function shortSha(value) {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, 7) : null;
+}
+
 /** Turn a state snapshot into the words and flags the page and the JSON endpoint show. */
 function describeState(state) {
   const busy = BUSY_STATUSES.includes(state.status);
+  const channel = normalizeChannel(state.channel);
+  const channelLabel = CHANNEL_LABELS[channel];
   let tone = 'muted';
   if (state.status === 'checking' || state.status === 'downloading' || state.status === 'installing') tone = 'warn';
   else if (state.status === 'done') tone = 'accent';
@@ -97,22 +124,24 @@ function describeState(state) {
   if (state.error) {
     message = state.error;
   } else if (state.status === 'checking') {
-    message = 'Checking GitHub for the newest version…';
+    message = `Checking GitHub for the newest ${channelLabel} version…`;
   } else if (state.status === 'downloading') {
-    message = 'Downloading the update from GitHub and pulling it into the panel folder…';
+    message = channel === 'stable' ? 'Fetching the Stable tag from GitHub and checking it out…' : 'Fetching the newest commit from main on GitHub…';
   } else if (state.status === 'installing') {
     message = 'Installing production dependencies with npm install --omit=dev…';
   } else if (state.status === 'done') {
-    message = `Update installed. Restart the panel to load v${state.currentVersion}.`;
+    message = `Update installed from the ${channelLabel} channel. Restart the panel to load v${state.currentVersion}.`;
   } else if (state.updateAvailable === true) {
-    message = `Update available: v${state.latestVersion} is newer than the installed v${state.currentVersion}.`;
+    const bits = [state.releaseCommit ? `commit ${state.releaseCommit}` : '', state.releaseDate ? shortDate(state.releaseDate) : ''].filter(Boolean);
+    message = `Update available on ${channelLabel}: v${state.latestVersion}${bits.length ? ` (${bits.join(', ')})` : ''} is newer than the installed v${state.currentVersion}.`;
   } else if (state.updateAvailable === false) {
-    message =
-      state.latestVersion && state.latestVersion !== state.currentVersion
-        ? `You are on the newest version. Installed v${state.currentVersion}, newest on GitHub v${state.latestVersion}.`
-        : `You are on the newest version. Installed and newest are both v${state.currentVersion}.`;
+    if (state.latestVersion && state.latestVersion !== state.currentVersion) {
+      message = `You are on the newest ${channelLabel} version. Installed v${state.currentVersion}, newest on GitHub v${state.latestVersion}.`;
+    } else {
+      message = `You are on the newest ${channelLabel} version. Installed and newest are both v${state.currentVersion}${state.releaseCommit ? ` (commit ${state.releaseCommit})` : ''}.`;
+    }
   } else {
-    message = 'Not checked yet. Press “Check for updates” to ask GitHub for the newest version.';
+    message = `Not checked yet. Press “Check for updates” to ask GitHub for the newest ${channelLabel} version.`;
   }
 
   return {
@@ -122,14 +151,18 @@ function describeState(state) {
     canCheck: !busy,
     canApply: !busy && state.updateAvailable === true,
     message,
+    channel,
+    channelLabel,
+    channelNote: CHANNEL_NOTES[channel],
     installedLine: `v${state.currentVersion}`,
     latestLine: state.latestVersion ? `v${state.latestVersion}` : '—',
-    releaseLine: state.releaseDate ? `${shortDate(state.releaseDate)}${state.releaseCommit ? ` · commit ${state.releaseCommit}` : ''}` : '—',
+    releaseLine: state.releaseDate || state.releaseCommit ? `${shortDate(state.releaseDate)}${state.releaseCommit ? ` · commit ${state.releaseCommit}` : ''}` : '—',
     checkedLine: state.checkedAt ? `${shortDate(state.checkedAt)} UTC` : 'Never',
     logText: state.log || 'No update run yet.',
     restartRequired: Boolean(state.restartRequired),
     restartCommand: state.restartCommand || null,
     restartText: state.restartText || '',
+    previousCommit: state.previousCommit || null,
   };
 }
 
@@ -205,10 +238,15 @@ function createUpdater(options = {}) {
   const initialVersion = options.version || readLocalVersion(root) || '0.0.0';
   const state = {
     status: 'idle',
+    channel: normalizeChannel(options.channel),
+    checkedChannel: null,
     currentVersion: initialVersion,
+    localCommit: null,
     latestVersion: null,
     releaseDate: null,
     releaseCommit: null,
+    releaseSha: null,
+    releaseTag: null,
     updateAvailable: null,
     checkedAt: null,
     error: null,
@@ -216,6 +254,7 @@ function createUpdater(options = {}) {
     restartRequired: false,
     restartCommand: null,
     restartText: restart.text,
+    previousCommit: null,
     source: `${repo}@${branch}`,
     startedAt: null,
     finishedAt: null,
@@ -234,6 +273,19 @@ function createUpdater(options = {}) {
     return BUSY_STATUSES.includes(state.status);
   }
 
+  async function localHead() {
+    try {
+      const res = await run(git, ['-C', root, 'rev-parse', 'HEAD'], { cwd: root, timeoutMs: 15000 });
+      if (res.code === 0) {
+        const sha = String(res.stdout || '').trim();
+        if (/^[0-9a-f]{7,40}$/i.test(sha)) return sha;
+      }
+    } catch {
+      // No git checkout: the version alone decides.
+    }
+    return null;
+  }
+
   async function githubJson(pathname) {
     let res;
     try {
@@ -247,7 +299,9 @@ function createUpdater(options = {}) {
       throw new Error('GitHub rate limit reached. Wait a few minutes and try again.');
     }
     if (res.status === 404) {
-      throw new Error(`The ${repo} repository or its ${branch} branch was not found.`);
+      const err = new Error(`The ${repo} repository or its ${branch} branch was not found.`);
+      err.status = 404;
+      throw err;
     }
     if (!res.ok) {
       throw new Error(`GitHub returned HTTP ${res.status}. Try again later.`);
@@ -259,61 +313,123 @@ function createUpdater(options = {}) {
     }
   }
 
-  async function check() {
-    if (busy()) return { ok: false, busy: true, state: snapshot() };
-    state.status = 'checking';
-    state.error = null;
-    state.updateAvailable = null;
+  async function commitDate(sha) {
+    try {
+      const commit = await githubJson(`/repos/${repo}/commits/${sha}`);
+      return commit && commit.commit && commit.commit.committer ? commit.commit.committer.date || null : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function resetCheckResult() {
     state.latestVersion = null;
     state.releaseDate = null;
     state.releaseCommit = null;
+    state.releaseSha = null;
+    state.releaseTag = null;
+    state.updateAvailable = null;
+    state.checkedAt = null;
+    state.error = null;
+    state.checkedChannel = null;
+  }
+
+  /** Save the channel choice. A channel change drops the old check result. */
+  function setChannel(value) {
+    const channel = normalizeChannel(value);
+    if (busy()) return snapshot();
+    if (channel !== state.channel) {
+      state.channel = channel;
+      resetCheckResult();
+      appendLog(`Channel set to ${CHANNEL_LABELS[channel]}.`);
+    }
+    return snapshot();
+  }
+
+  async function checkStable() {
+    const tags = await githubJson(`/repos/${repo}/tags?per_page=100`);
+    const candidates = (Array.isArray(tags) ? tags : [])
+      .map((tag) => ({ tag, name: tag && typeof tag.name === 'string' ? tag.name : '', version: cleanVersion(tag && tag.name) }))
+      .filter((entry) => entry.version);
+    if (candidates.length === 0) {
+      throw new Error(`No stable release tag was found in ${repo}. Publish a tag like v1.1.0 or switch to Nightly.`);
+    }
+    candidates.sort((a, b) => compareVersions(b.version, a.version));
+    const best = candidates[0];
+    const sha = best.tag.commit && best.tag.commit.sha ? best.tag.commit.sha : null;
+    const date = sha ? await commitDate(sha) : null;
+    return { version: best.version, tag: best.tag.name, sha, date };
+  }
+
+  async function checkNightly() {
+    const file = await githubJson(`/repos/${repo}/contents/package.json?ref=${encodeURIComponent(branch)}`);
+    let version = null;
+    if (file && typeof file.content === 'string') {
+      try {
+        const parsed = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+        version = parsed.version;
+      } catch {
+        version = null;
+      }
+    }
+    if (!parseVersion(version)) {
+      throw new Error('GitHub returned a package.json without a valid version. Nothing was changed.');
+    }
+    const commits = await githubJson(`/repos/${repo}/commits?sha=${encodeURIComponent(branch)}&per_page=1`);
+    const top = Array.isArray(commits) && commits.length > 0 ? commits[0] : null;
+    const sha = top && typeof top.sha === 'string' ? top.sha : null;
+    const date = top && top.commit && top.commit.committer ? top.commit.committer.date || null : null;
+    return { version: cleanVersion(version), tag: null, sha, date };
+  }
+
+  async function check(channelArg) {
+    if (busy()) return { ok: false, busy: true, state: snapshot() };
+    const channel = normalizeChannel(channelArg === undefined ? state.channel : channelArg);
+    state.channel = channel;
+    resetCheckResult();
+    state.status = 'checking';
     state.startedAt = now();
     state.finishedAt = null;
+    state.localCommit = shortSha(await localHead()) || state.localCommit;
 
     try {
-      const file = await githubJson(`/repos/${repo}/contents/package.json?ref=${encodeURIComponent(branch)}`);
-      let version = null;
-      if (file && typeof file.content === 'string') {
-        try {
-          const parsed = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
-          version = parsed.version;
-        } catch {
-          version = null;
-        }
-      }
-      if (!parseVersion(version)) {
-        throw new Error('GitHub returned a package.json without a valid version. Nothing was changed.');
-      }
+      const target = channel === 'stable' ? await checkStable() : await checkNightly();
+      const commit7 = shortSha(target.sha);
+      state.latestVersion = target.version;
+      state.releaseDate = target.date;
+      state.releaseCommit = commit7;
+      state.releaseSha = target.sha;
+      state.releaseTag = target.tag;
 
-      let releaseDate = null;
-      let releaseCommit = null;
-      try {
-        const commits = await githubJson(`/repos/${repo}/commits?path=package.json&per_page=1`);
-        if (Array.isArray(commits) && commits.length > 0) {
-          releaseDate = commits[0].commit && commits[0].commit.committer ? commits[0].commit.committer.date : null;
-          releaseCommit = typeof commits[0].sha === 'string' ? commits[0].sha.slice(0, 7) : null;
-        }
-      } catch {
-        // The version is still useful without the commit date; keep it honest.
-        appendLog('Could not read the date of the version commit.');
-      }
-
-      state.latestVersion = version;
-      state.releaseDate = releaseDate;
-      state.releaseCommit = releaseCommit;
-      state.updateAvailable = isNewer(version, state.currentVersion) === true;
+      // Newer version wins. On the same version a different commit also counts:
+      // Nightly tracks every commit, Stable pins the tag commit.
+      const newerVersion = isNewer(target.version, state.currentVersion) === true;
+      const sameVersion = target.version === state.currentVersion;
+      const commitDiffers = sameVersion && Boolean(commit7) && Boolean(state.localCommit) && commit7 !== state.localCommit;
+      state.updateAvailable = newerVersion || commitDiffers;
+      state.checkedChannel = channel;
       state.checkedAt = now();
       state.status = 'idle';
-      appendLog(
-        `Checked GitHub: installed v${state.currentVersion}, newest v${version}${releaseCommit ? ` (commit ${releaseCommit})` : ''}.`
-      );
+      if (channel === 'stable') {
+        appendLog(
+          `Checked GitHub (Stable): installed v${state.currentVersion}, newest tag ${target.tag} (v${target.version}${commit7 ? `, commit ${commit7}` : ''}).`
+        );
+      } else {
+        appendLog(
+          `Checked GitHub (Nightly): installed v${state.currentVersion}${state.localCommit ? ` (commit ${state.localCommit})` : ''}, newest main v${target.version}${commit7 ? ` (commit ${commit7})` : ''}.`
+        );
+      }
       return { ok: true, busy: false, state: snapshot() };
     } catch (err) {
+      const message =
+        channel === 'stable' && err && err.status === 404
+          ? `No stable release tag was found in ${repo}. Publish a tag like v1.1.0 or switch to Nightly.`
+          : err.message;
       state.status = 'failed';
-      state.error = err.message;
+      state.error = message;
       state.checkedAt = now();
       state.finishedAt = now();
-      appendLog(`Check failed: ${err.message}`);
+      appendLog(`Check failed: ${message}`);
       return { ok: false, busy: false, state: snapshot() };
     }
   }
@@ -326,21 +442,26 @@ function createUpdater(options = {}) {
     return { ok: false, busy: false, state: snapshot() };
   }
 
-  async function apply() {
+  async function apply(channelArg) {
     if (busy()) return { ok: false, busy: true, state: snapshot() };
-    if (state.updateAvailable !== true) {
+    const channel = normalizeChannel(channelArg === undefined ? state.channel : channelArg);
+    if (state.updateAvailable !== true || state.checkedChannel !== channel) {
       return {
         ok: false,
         busy: false,
-        error: 'No newer version is known. Check for updates first.',
+        error: 'No newer version is known for this channel. Check for updates first.',
         state: snapshot(),
       };
+    }
+    if (channel === 'stable' && (!state.releaseTag || !state.releaseSha)) {
+      return { ok: false, busy: false, error: 'No stable tag is known. Check for updates first.', state: snapshot() };
     }
 
     const envFile = path.join(root, '.env');
     const dataFile = path.join(root, 'data', 'db.json');
     const envBefore = fileDigest(envFile);
     const dataBefore = fileDigest(dataFile);
+    const channelLabel = CHANNEL_LABELS[channel];
 
     state.status = 'downloading';
     state.error = null;
@@ -349,7 +470,12 @@ function createUpdater(options = {}) {
     state.finishedAt = null;
     state.restartRequired = false;
     state.restartCommand = null;
-    appendLog(`Update started: v${state.currentVersion} → v${state.latestVersion}.`);
+    state.previousCommit = null;
+    appendLog(
+      channel === 'stable'
+        ? `Update started (Stable tag ${state.releaseTag}): v${state.currentVersion} → v${state.latestVersion}.`
+        : `Update started (Nightly): v${state.currentVersion} → v${state.latestVersion}.`
+    );
 
     const gitArgs = (args) => ['-C', root, ...args];
     const step = async (label, command, args, timeoutMs) => {
@@ -381,13 +507,27 @@ function createUpdater(options = {}) {
       return fail(`The panel is on branch "${currentBranch || 'unknown'}", not ${branch}. Switch to ${branch} first. Nothing was changed.`);
     }
 
-    const fetchRes = await step(`git fetch origin ${branch}`, git, gitArgs(['fetch', '--prune', 'origin', branch]), 120000);
-    if (fetchRes.code !== 0) {
-      return fail('Could not fetch the update from GitHub. Check the network connection and the git remote. Nothing was installed.');
+    const headRes = await run(git, gitArgs(['rev-parse', 'HEAD']), { cwd: root, timeoutMs: 15000 });
+    const previousSha = headRes.code === 0 ? String(headRes.stdout).trim() : '';
+    const previous7 = shortSha(previousSha);
+
+    let targetRef;
+    if (channel === 'stable') {
+      const fetchRes = await step('git fetch --prune --tags origin', git, gitArgs(['fetch', '--prune', '--tags', 'origin']), 120000);
+      if (fetchRes.code !== 0) {
+        return fail('Could not fetch the update from GitHub. Check the network connection and the git remote. Nothing was installed.');
+      }
+      targetRef = `refs/tags/${state.releaseTag}`;
+    } else {
+      const fetchRes = await step(`git fetch --prune origin ${branch}`, git, gitArgs(['fetch', '--prune', 'origin', branch]), 120000);
+      if (fetchRes.code !== 0) {
+        return fail('Could not fetch the update from GitHub. Check the network connection and the git remote. Nothing was installed.');
+      }
+      targetRef = `origin/${branch}`;
     }
 
-    // Refuse to update when the remote tree would overwrite the local secrets or data file.
-    const tree = await run(git, gitArgs(['ls-tree', '-r', '--name-only', `origin/${branch}`]), { cwd: root, timeoutMs: 30000 });
+    // Refuse to update when the target tree would overwrite the local secrets or data file.
+    const tree = await run(git, gitArgs(['ls-tree', '-r', '--name-only', targetRef]), { cwd: root, timeoutMs: 30000 });
     if (tree.code === 0) {
       const tracked = String(tree.stdout).split('\n').map((line) => line.trim());
       for (const guarded of ['.env', 'data/db.json']) {
@@ -397,9 +537,20 @@ function createUpdater(options = {}) {
       }
     }
 
-    const pullRes = await step(`git pull --ff-only origin ${branch}`, git, gitArgs(['pull', '--ff-only', 'origin', branch]), 120000);
-    if (pullRes.code !== 0) {
-      return fail('Could not fast-forward to the newest commit. The checkout may have diverged. Nothing was installed.');
+    if (channel === 'stable') {
+      const checkoutRes = await step(`git checkout -B ${branch} ${targetRef}`, git, gitArgs(['checkout', '-B', branch, targetRef]), 120000);
+      if (checkoutRes.code !== 0) {
+        return fail(`Could not check out the stable tag ${state.releaseTag}. Nothing was installed.`);
+      }
+    } else {
+      const pullRes = await step(`git pull --ff-only origin ${branch}`, git, gitArgs(['pull', '--ff-only', 'origin', branch]), 120000);
+      if (pullRes.code !== 0) {
+        return fail('Could not fast-forward to the newest commit. The checkout may have diverged. Nothing was installed.');
+      }
+    }
+    if (previous7) {
+      state.previousCommit = previous7;
+      appendLog(`Previous commit: ${previous7}. Roll back with: git -C "${root}" checkout -B ${branch} ${previousSha}`);
     }
 
     state.status = 'installing';
@@ -416,16 +567,20 @@ function createUpdater(options = {}) {
     const newVersion = readLocalVersion(root) || state.latestVersion;
     state.currentVersion = newVersion;
     state.status = 'done';
-    state.updateAvailable = isNewer(newVersion, state.latestVersion) === true ? true : false;
+    state.updateAvailable = false;
     state.restartRequired = true;
     state.restartCommand = restart.command;
     state.finishedAt = now();
-    appendLog(`Installed v${newVersion}. .env and data/db.json were not touched.`);
+    appendLog(
+      channel === 'stable'
+        ? `Installed v${newVersion} from the Stable tag ${state.releaseTag}. .env and data/db.json were not touched.`
+        : `Installed v${newVersion} from main (Nightly). .env and data/db.json were not touched.`
+    );
     appendLog(`Restart required: ${restart.command}`);
     return { ok: true, busy: false, state: snapshot() };
   }
 
-  return { check, apply, snapshot, state, root, repo, branch, statuses: STATUSES.slice() };
+  return { check, apply, snapshot, setChannel, state, root, repo, branch, statuses: STATUSES.slice(), channels: CHANNELS.slice() };
 }
 
 module.exports = {
@@ -433,7 +588,10 @@ module.exports = {
   BRANCH,
   STATUSES,
   BUSY_STATUSES,
-  STATUS_LABELS,
+  CHANNELS,
+  CHANNEL_LABELS,
+  CHANNEL_NOTES,
+  normalizeChannel,
   parseVersion,
   compareVersions,
   isNewer,

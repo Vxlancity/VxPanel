@@ -379,6 +379,38 @@
     });
   });
 
+  // Admin area (small screens): the admin sidebar slides in like a drawer.
+  var adminToggles = Array.prototype.slice.call(document.querySelectorAll('[data-admin-toggle]'));
+  var adminScrim = document.querySelector('[data-admin-close]');
+
+  function setAdminNav(open) {
+    body.classList.toggle('admin-open', open);
+    adminToggles.forEach(function (button) {
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    if (open) {
+      var side = document.getElementById('admin-nav');
+      var first = side ? side.querySelector('a[href], button') : null;
+      if (first && first.focus) first.focus();
+    }
+  }
+
+  adminToggles.forEach(function (button) {
+    button.addEventListener('click', function () {
+      setAdminNav(!body.classList.contains('admin-open'));
+    });
+  });
+
+  if (adminScrim) {
+    adminScrim.addEventListener('click', function () {
+      setAdminNav(false);
+    });
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && body.classList.contains('admin-open')) setAdminNav(false);
+  });
+
   // Panel updater: check and update run in the background, the page polls the status endpoint.
   var updater = document.querySelector('[data-updater]');
   if (updater) {
@@ -406,6 +438,19 @@
       setText('[data-update-release]', s.releaseLine);
       setText('[data-update-checked]', s.checkedLine);
       setText('[data-update-log]', s.logText);
+      setText('[data-update-channel-value]', s.channelLabel);
+      setText('[data-update-channel-label]', s.channelLabel);
+      Array.prototype.forEach.call(document.querySelectorAll('[data-update-channel]'), function (button) {
+        var on = button.getAttribute('data-update-channel') === s.channel;
+        button.classList.toggle('is-active', on);
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      var channelHint = document.querySelector('[data-update-channel-hint]');
+      if (channelHint) {
+        channelHint.hidden = s.channel !== 'nightly';
+        var hintText = channelHint.querySelector('span');
+        if (hintText && s.channelNote) hintText.textContent = s.channelNote;
+      }
       var restart = document.querySelector('[data-update-restart]');
       if (restart) {
         restart.hidden = !payload.restartRequired;
@@ -436,13 +481,19 @@
         });
     };
 
-    var postUpdate = function (url) {
+    var postUpdate = function (url, extra) {
+      var form = new URLSearchParams({ _csrf: csrfToken });
+      if (extra) {
+        Object.keys(extra).forEach(function (key) {
+          form.set(key, extra[key]);
+        });
+      }
       window
         .fetch(url, {
           method: 'POST',
           headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
           credentials: 'same-origin',
-          body: new URLSearchParams({ _csrf: csrfToken }),
+          body: form,
         })
         .then(function (res) {
           return res
@@ -461,6 +512,13 @@
           setText('[data-update-message]', 'The panel could not be reached. Reload the page and try again.');
         });
     };
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-update-channel]'), function (button) {
+      button.addEventListener('click', function (event) {
+        event.preventDefault();
+        postUpdate('/admin/update/channel', { channel: button.getAttribute('data-update-channel') || 'stable' });
+      });
+    });
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-update-check]'), function (form) {
       form.addEventListener('submit', function (event) {

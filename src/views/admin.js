@@ -260,7 +260,10 @@ function adminUpdatePage(ctx, { state, summary }) {
         ? 'No newer version is known. Press “Check for updates” first.'
         : err === 'confirm'
           ? 'Confirm the update before it starts.'
-          : '';
+          : err === 'channel'
+            ? 'Unknown update channel. Use Stable or Nightly.'
+            : '';
+  const channel = summary.channel === 'nightly' ? 'nightly' : 'stable';
 
   const versionPanel = panel({
     title: 'Installed version',
@@ -268,28 +271,43 @@ function adminUpdatePage(ctx, { state, summary }) {
     tagVariant: 'accent',
     body: `<dl class="kv">
         <div><dt>Installed version</dt><dd class="mono" data-update-installed>${esc(summary.installedLine)}</dd></div>
+        <div><dt>Update channel</dt><dd class="mono" data-update-channel-value>${esc(summary.channelLabel)}</dd></div>
         <div><dt>Newest version on GitHub</dt><dd class="mono" data-update-latest>${esc(summary.latestLine)}</dd></div>
         <div><dt>Newest release</dt><dd class="mono" data-update-release>${esc(summary.releaseLine)}</dd></div>
         <div><dt>Update source</dt><dd class="mono">${esc(state.source)}</dd></div>
         <div><dt>Last check</dt><dd class="mono" data-update-checked>${esc(summary.checkedLine)}</dd></div>
       </dl>
-      <p class="panel-note">${icon('info')} The check reads package.json from the public GitHub repository. It never invents a version: if GitHub cannot be reached, the page says so.</p>`,
+      <p class="panel-note">${icon('info')} Stable reads the newest release tag in the public GitHub repository. Nightly reads the newest commit on main. The check never invents a version: if GitHub cannot be reached, the page says so.</p>`,
   });
 
+  const channelForm = `<form class="update-channel-form" method="post" action="/admin/update/channel" data-update-channel-form>
+      ${csrfField(ctx.csrf)}
+      <div class="update-channel-row">
+        <span class="update-channel-caption mono">Update channel</span>
+        <div class="segmented update-channel" role="group" aria-label="Update channel">
+          <button class="seg-btn${channel === 'stable' ? ' is-active' : ''}" type="submit" name="channel" value="stable" data-update-channel="stable" aria-pressed="${channel === 'stable' ? 'true' : 'false'}">${icon('shield')} Stable</button>
+          <button class="seg-btn${channel === 'nightly' ? ' is-active' : ''}" type="submit" name="channel" value="nightly" data-update-channel="nightly" aria-pressed="${channel === 'nightly' ? 'true' : 'false'}">${icon('activity')} Nightly</button>
+        </div>
+        <p class="update-channel-line">Channel: <strong data-update-channel-label>${esc(summary.channelLabel)}</strong></p>
+      </div>
+    </form>
+    <p class="update-channel-hint" data-update-channel-hint${channel === 'nightly' ? '' : ' hidden'}>${icon('warning')} <span>${esc(summary.channelNote)}</span></p>`;
+
   const checkForm = `<form method="post" action="/admin/update/check" data-update-check>${csrfField(ctx.csrf)}<button class="btn btn-ghost" type="submit" data-update-check-btn${summary.canCheck ? '' : ' disabled'}>${icon('rotate')} Check for updates</button></form>`;
-  const applyForm = `<form method="post" action="/admin/update/apply" data-update-apply data-confirm="Install the newest VxPanel version now? The updater pulls the code from GitHub into the panel folder and runs npm install --omit=dev. Restart the panel afterwards.">${csrfField(ctx.csrf)}<input type="hidden" name="confirm" value="1"><button class="btn btn-primary" type="submit" data-update-apply-btn${summary.canApply ? '' : ' disabled'}>${icon('arrow')} Update now</button></form>`;
+  const applyForm = `<form method="post" action="/admin/update/apply" data-update-apply data-confirm="Install the newest VxPanel version for the selected channel now? The updater pulls the code from GitHub into the panel folder and runs npm install --omit=dev. Restart the panel afterwards.">${csrfField(ctx.csrf)}<input type="hidden" name="confirm" value="1"><button class="btn btn-primary" type="submit" data-update-apply-btn${summary.canApply ? '' : ' disabled'}>${icon('arrow')} Update now</button></form>`;
 
   const statusPanel = panel({
     title: 'Update status',
     tag: 'Live',
     tagVariant: 'accent',
     body: `<div class="update-status" data-updater data-status-url="/admin/update/status">
+        ${channelForm}
         <div class="update-status-head">
           <span class="badge badge--${esc(summary.tone)} update-pill" data-update-pill>${esc(summary.statusLabel)}</span>
           <p class="update-message" data-update-message role="status" aria-live="polite">${esc(summary.message)}</p>
         </div>
         <div class="update-actions">${checkForm}${applyForm}</div>
-        <p class="update-restart" data-update-restart${state.restartRequired ? '' : ' hidden'}>${icon('warning')}<span><strong>Restart required.</strong> <span data-update-restart-text>${esc(state.restartText || '')}</span> <code>${esc(state.restartCommand || 'sudo systemctl restart vxpanel')}</code></span></p>
+        <p class="update-restart" data-update-restart${state.restartRequired ? '' : ' hidden'}>${icon('warning')}<span><strong>Restart required.</strong> <span data-update-restart-text>${esc(state.restartText || '')}</span> <code>${esc(state.restartCommand || 'sudo systemctl restart vxpanel')}</code>${state.previousCommit ? ` <span class="update-rollback">Previous commit: <code>${esc(state.previousCommit)}</code>. To roll back: <code>git checkout -B main ${esc(state.previousCommit)}</code></span>` : ''}</span></p>
       </div>`,
   });
 
@@ -302,9 +320,9 @@ function adminUpdatePage(ctx, { state, summary }) {
   const aboutPanel = panel({
     title: 'What the updater does',
     body: `<ol class="update-steps">
-        <li><strong>Checks GitHub.</strong> Reads the version from package.json on the main branch of Vxlancity/VxPanel.</li>
+        <li><strong>Checks GitHub.</strong> Stable reads the newest release tag (for example v1.1.0); Nightly reads the newest commit and version on main.</li>
         <li><strong>Stops on local changes.</strong> The folder must be a clean git checkout on main. Otherwise the run fails and says why.</li>
-        <li><strong>Pulls fast-forward only.</strong> git fetch and git pull --ff-only on main, then npm install --omit=dev.</li>
+        <li><strong>Installs the chosen channel.</strong> Stable checks out the release tag on main; Nightly fast-forwards main with git pull --ff-only. Then npm install --omit=dev.</li>
         <li><strong>Keeps your data.</strong> .env and data/db.json are ignored by git and are verified unchanged after the run.</li>
         <li><strong>Never restarts itself.</strong> When the update is in place, the panel says “Restart required” and shows the restart command.</li>
       </ol>`,

@@ -1,6 +1,6 @@
 {
   "name": "vxpanel",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "VxPanel – free, self-hosted game server panel. This release is the panel interface with real accounts, roles and team permissions. Server management (Vxwings) is not built yet.",
   "license": "SEE LICENSE IN LICENSE",
