@@ -134,13 +134,13 @@ test('version comparison handles 0.0.x ordering, prefixes, prereleases and bad i
   assert.equal(normalizeChannel('beta'), 'stable');
   assert.equal(normalizeChannel(undefined), 'stable');
 
-  // The panel follows the 0.0.x scheme: the repo version is 0.0.2.
+  // The panel follows the 0.0.x scheme: the repo version is 0.0.3.
   const pkg = require('../package.json');
   const lock = require('../package-lock.json');
   assert.equal(readLocalVersion(ROOT), pkg.version);
-  assert.equal(pkg.version, '0.0.2', 'the panel version is 0.0.2');
-  assert.equal(lock.version, '0.0.2', 'the lockfile carries the same version');
-  assert.equal(lock.packages[''].version, '0.0.2', 'the lockfile root package carries the same version');
+  assert.equal(pkg.version, '0.0.3', 'the panel version is 0.0.3');
+  assert.equal(lock.version, '0.0.3', 'the lockfile carries the same version');
+  assert.equal(lock.packages[''].version, '0.0.3', 'the lockfile root package carries the same version');
   assert.match(pkg.version, /^0\.0\.\d+$/, 'versions use the 0.0.x scheme');
   assert.equal(readLocalVersion(path.join(ROOT, 'does-not-exist')), null);
 });
@@ -237,10 +237,14 @@ test('Nightly channel reads the newest commit on main and warns about test versi
   assert.equal(d.tone, 'accent');
   assert.equal(d.canApply, true);
   assert.match(d.message, /Update available on Nightly: v0\.0\.3 \(commit def5678, 22 Dec 2026\)/);
-  assert.match(d.channelNote, /including test versions that are not finished/);
+  assert.match(d.channelNote, /Nightly follows every new commit on main and can contain unfinished test builds\./);
   assert.equal(d.channelWarning, NIGHTLY_WARNING);
-  assert.match(d.channelWarning, /Nightly contains unfinished test builds\. Things can break, stop working or change without notice\./);
+  assert.match(d.channelWarning, /Nightly follows every new commit on main and can contain unfinished test builds\. Things can break, stop working or change without notice\./);
   assert.match(d.channelWarning, /For major security issues, the VxPanel developers reserve the right to put all panels into maintenance mode until a fix is available\./);
+  assert.equal((d.channelNote.match(/Nightly follows every new commit on main/g) || []).length, 1, 'Nightly text is not repeated');
+  assert.equal((d.channelNote.match(/unfinished test builds/g) || []).length, 1, 'unfinished builds are named once');
+  assert.match(d.channelNote, /until a fix is available\. Use Stable for releases\.$/);
+  assert.equal(d.channelWarning.includes('Use Stable for releases'), false, 'the confirm dialog text has no Stable closing line');
   assert.equal(describeState({ ...s, channel: 'stable' }).channelWarning, null, 'no Nightly warning on Stable');
 
   // Same version, new commit on main: Nightly still offers the update.
@@ -618,7 +622,7 @@ test('update page, channel choice, status endpoint and admin area follow roles a
     assert.ok(side, `${pathname} has the admin sidebar nav`);
     const labels = [...side[1].matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
     assert.deepEqual(labels, ['Admin overview', 'User management', 'Role management', 'System status', 'Panel update', 'Activity log'], `${pathname} lists only admin pages`);
-    assert.match(page.text, /VxPanel v0\.0\.2/, 'footer shows the new version');
+    assert.match(page.text, /VxPanel v0\.0\.3/, 'footer shows the new version');
   }
   assert.equal((await admin.get('/admin')).status, 200, 'admins also open the admin area');
   assert.equal((await admin.get('/admin/update')).status, 200);
@@ -644,7 +648,7 @@ test('update page, channel choice, status endpoint and admin area follow roles a
     assert.ok(page.text.includes(marker), `/admin/update shows ${marker}`);
   }
   assert.match(page.text, /data-update-channel-hint hidden role="alert"/, 'nightly warning is hidden on Stable');
-  assert.match(page.text, /data-nightly-warning="Nightly contains unfinished test builds\./, 'channel form carries the confirm warning');
+  assert.match(page.text, /data-nightly-warning="Nightly follows every new commit on main and can contain unfinished test builds\./, 'channel form carries the confirm warning');
 
   const status = await owner.get('/admin/update/status');
   assert.equal(status.status, 200);
@@ -698,9 +702,9 @@ test('update page, channel choice, status endpoint and admin area follow roles a
   assert.ok(nightlyPage.includes('Channel: <strong data-update-channel-label>Nightly</strong>'));
   assert.match(nightlyPage, /data-update-channel-hint role="alert">/, 'nightly warning is visible and not hidden');
   assert.match(nightlyPage, /Nightly warning/, 'nightly warning has a clear heading');
-  assert.match(nightlyPage, /data-update-channel-hint-text>.*including test versions that are not finished/, 'nightly note is visible');
-  assert.match(nightlyPage, /Nightly contains unfinished test builds\. Things can break, stop working or change without notice\. For major security issues, the VxPanel developers reserve the right to put all panels into maintenance mode until a fix is available\./, 'nightly warning names breakage and maintenance mode');
-  assert.match(nightlyPage, /data-nightly-warning="Nightly contains unfinished test builds\./, 'confirm dialog uses the same warning text');
+  assert.match(nightlyPage, /data-update-channel-hint-text>Nightly follows every new commit on main and can contain unfinished test builds\. Things can break, stop working or change without notice\. For major security issues, the VxPanel developers reserve the right to put all panels into maintenance mode until a fix is available\. Use Stable for releases\.<\/p>/, 'nightly note is visible, complete and not repeated');
+  assert.equal((nightlyPage.match(/Nightly follows every new commit on main/g) || []).length, 2, 'warning box and confirm text each name the channel once');
+  assert.match(nightlyPage, /data-nightly-warning="Nightly follows every new commit on main and can contain unfinished test builds\./, 'confirm dialog uses the same cleaned warning text');
   assert.match(nightlyPage, /data-update-channel="nightly" aria-pressed="true"/);
 
   // Apply directly after the switch is refused until a Nightly check ran.

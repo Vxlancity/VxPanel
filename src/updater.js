@@ -93,11 +93,11 @@ const STATUS_LABELS = {
 };
 
 const NIGHTLY_WARNING =
-  'Nightly contains unfinished test builds. Things can break, stop working or change without notice. For major security issues, the VxPanel developers reserve the right to put all panels into maintenance mode until a fix is available.';
+  'Nightly follows every new commit on main and can contain unfinished test builds. Things can break, stop working or change without notice. For major security issues, the VxPanel developers reserve the right to put all panels into maintenance mode until a fix is available.';
 
 const CHANNEL_NOTES = {
   stable: 'Stable uses the newest release tag (for example v0.0.1) in the GitHub repository.',
-  nightly: `Nightly follows every new commit on main, including test versions that are not finished. ${NIGHTLY_WARNING} Use Stable for releases.`,
+  nightly: `${NIGHTLY_WARNING} Use Stable for releases.`,
 };
 
 function shortDate(iso) {
