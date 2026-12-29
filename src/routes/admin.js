@@ -137,6 +137,11 @@ function registerAdmin(app, deps) {
       if (wantsJson(req)) return res.status(409).json({ ok: false, busy: true });
       return res.redirect('/admin/update?err=busy');
     }
+    if (raw === 'nightly' && req.body.confirm !== '1') {
+      const error = 'Confirm the Nightly warning before you switch the channel.';
+      if (wantsJson(req)) return res.status(400).json({ ok: false, error });
+      return res.redirect('/admin/update?err=confirm-channel');
+    }
     const before = storedChannel();
     if (raw !== before) {
       store.updateSettings({ updateChannel: raw });

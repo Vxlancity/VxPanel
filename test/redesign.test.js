@@ -53,7 +53,7 @@ test('panel pages use the new top bar, logo and navigation without number plates
 
   const admin = await c.get('/admin');
   assert.ok(admin.text.includes('VxPanel License 1.0'), 'license stays in the admin footer');
-  assert.ok(admin.text.includes('VxPanel v0.0.1'), 'admin shows the current panel version');
+  assert.ok(admin.text.includes('VxPanel v0.0.2'), 'admin shows the current panel version');
 });
 
 test('redesign CSS is scoped to panel pages and drops cut corners', () => {
@@ -121,7 +121,7 @@ test('the admin area is a separate sub-panel with its own sidebar', async (t) =>
   for (const pathname of adminPages) {
     const res = await owner.get(pathname);
     assert.equal(res.status, 200, pathname);
-    for (const marker of ['class="app-html admin-html"', 'class="app-body admin-body"', 'class="admin-side"', 'class="admin-nav"', 'admin-nav-item', 'Admin area', 'Back to panel', 'data-admin-toggle', 'data-admin-close', '/assets/img/vx-mark.svg', 'href="/"', 'Made by Vxlancity', 'VxPanel License 1.0', 'VxPanel v0.0.1', 'id="vx-palette-data"']) {
+    for (const marker of ['class="app-html admin-html"', 'class="app-body admin-body"', 'class="admin-side"', 'class="admin-nav"', 'admin-nav-item', 'Admin area', 'Back to panel', 'data-admin-toggle', 'data-admin-close', '/assets/img/vx-mark.svg', 'href="/"', 'Made by Vxlancity', 'VxPanel License 1.0', 'VxPanel v0.0.2', 'id="vx-palette-data"']) {
       assert.ok(res.text.includes(marker), `${pathname} has ${marker}`);
     }
     for (const panelMarker of ['class="topbar"', 'class="dock"', 'class="rail-scrim"', 'class="subnav"', 'data-rail-toggle']) {

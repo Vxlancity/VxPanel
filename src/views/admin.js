@@ -18,6 +18,7 @@ const {
   timeAgo,
 } = require('./ui');
 const { ACTION_GROUPS, actionLabel, actionTone } = require('../auditFormat');
+const { NIGHTLY_WARNING } = require('../updater');
 
 function adminOverviewPage(ctx, { info, counts, recent }) {
   const { can } = ctx;
@@ -262,7 +263,9 @@ function adminUpdatePage(ctx, { state, summary }) {
           ? 'Confirm the update before it starts.'
           : err === 'channel'
             ? 'Unknown update channel. Use Stable or Nightly.'
-            : '';
+            : err === 'confirm-channel'
+              ? 'Confirm the Nightly warning before you switch the channel.'
+              : '';
   const channel = summary.channel === 'nightly' ? 'nightly' : 'stable';
 
   const versionPanel = panel({
@@ -280,7 +283,7 @@ function adminUpdatePage(ctx, { state, summary }) {
       <p class="panel-note">${icon('info')} Stable reads the newest release tag in the public GitHub repository. Nightly reads the newest commit on main. The check never invents a version: if GitHub cannot be reached, the page says so.</p>`,
   });
 
-  const channelForm = `<form class="update-channel-form" method="post" action="/admin/update/channel" data-update-channel-form>
+  const channelForm = `<form class="update-channel-form" method="post" action="/admin/update/channel" data-update-channel-form data-nightly-warning="${esc(NIGHTLY_WARNING)}">
       ${csrfField(ctx.csrf)}
       <div class="update-channel-row">
         <span class="update-channel-caption mono">Update channel</span>
@@ -291,7 +294,13 @@ function adminUpdatePage(ctx, { state, summary }) {
         <p class="update-channel-line">Channel: <strong data-update-channel-label>${esc(summary.channelLabel)}</strong></p>
       </div>
     </form>
-    <p class="update-channel-hint" data-update-channel-hint${channel === 'nightly' ? '' : ' hidden'}>${icon('warning')} <span>${esc(summary.channelNote)}</span></p>`;
+    <div class="update-channel-warning" data-update-channel-hint${channel === 'nightly' ? '' : ' hidden'} role="alert">
+      <span class="update-channel-warning-icon">${icon('warning')}</span>
+      <div class="update-channel-warning-body">
+        <strong>Nightly warning</strong>
+        <p data-update-channel-hint-text>${esc(summary.channelNote)}</p>
+      </div>
+    </div>`;
 
   const checkForm = `<form method="post" action="/admin/update/check" data-update-check>${csrfField(ctx.csrf)}<button class="btn btn-ghost" type="submit" data-update-check-btn${summary.canCheck ? '' : ' disabled'}>${icon('rotate')} Check for updates</button></form>`;
   const applyForm = `<form method="post" action="/admin/update/apply" data-update-apply data-confirm="Install the newest VxPanel version for the selected channel now? The updater pulls the code from GitHub into the panel folder and runs npm install --omit=dev. Restart the panel afterwards.">${csrfField(ctx.csrf)}<input type="hidden" name="confirm" value="1"><button class="btn btn-primary" type="submit" data-update-apply-btn${summary.canApply ? '' : ' disabled'}>${icon('arrow')} Update now</button></form>`;

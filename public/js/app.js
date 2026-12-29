@@ -448,7 +448,7 @@
       var channelHint = document.querySelector('[data-update-channel-hint]');
       if (channelHint) {
         channelHint.hidden = s.channel !== 'nightly';
-        var hintText = channelHint.querySelector('span');
+        var hintText = channelHint.querySelector('[data-update-channel-hint-text]');
         if (hintText && s.channelNote) hintText.textContent = s.channelNote;
       }
       var restart = document.querySelector('[data-update-restart]');
@@ -516,7 +516,16 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-update-channel]'), function (button) {
       button.addEventListener('click', function (event) {
         event.preventDefault();
-        postUpdate('/admin/update/channel', { channel: button.getAttribute('data-update-channel') || 'stable' });
+        var channel = button.getAttribute('data-update-channel') || 'stable';
+        if (button.getAttribute('aria-pressed') === 'true') return;
+        if (channel === 'nightly') {
+          var form = button.closest('[data-update-channel-form]');
+          var warning = (form && form.getAttribute('data-nightly-warning')) || 'Nightly contains unfinished test builds. Things can break, stop working or change without notice.';
+          if (!window.confirm(warning)) return;
+          postUpdate('/admin/update/channel', { channel: channel, confirm: '1' });
+          return;
+        }
+        postUpdate('/admin/update/channel', { channel: channel });
       });
     });
 

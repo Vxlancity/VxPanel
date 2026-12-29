@@ -92,9 +92,12 @@ const STATUS_LABELS = {
   failed: 'Failed',
 };
 
+const NIGHTLY_WARNING =
+  'Nightly contains unfinished test builds. Things can break, stop working or change without notice. For major security issues, the VxPanel developers reserve the right to put all panels into maintenance mode until a fix is available.';
+
 const CHANNEL_NOTES = {
   stable: 'Stable uses the newest release tag (for example v0.0.1) in the GitHub repository.',
-  nightly: 'Nightly follows every new commit on main, including test versions that are not finished. Use Stable for releases.',
+  nightly: `Nightly follows every new commit on main, including test versions that are not finished. ${NIGHTLY_WARNING} Use Stable for releases.`,
 };
 
 function shortDate(iso) {
@@ -154,6 +157,7 @@ function describeState(state) {
     channel,
     channelLabel,
     channelNote: CHANNEL_NOTES[channel],
+    channelWarning: channel === 'nightly' ? NIGHTLY_WARNING : null,
     installedLine: `v${state.currentVersion}`,
     latestLine: state.latestVersion ? `v${state.latestVersion}` : '—',
     releaseLine: state.releaseDate || state.releaseCommit ? `${shortDate(state.releaseDate)}${state.releaseCommit ? ` · commit ${state.releaseCommit}` : ''}` : '—',
@@ -591,6 +595,7 @@ module.exports = {
   CHANNELS,
   CHANNEL_LABELS,
   CHANNEL_NOTES,
+  NIGHTLY_WARNING,
   normalizeChannel,
   parseVersion,
   compareVersions,

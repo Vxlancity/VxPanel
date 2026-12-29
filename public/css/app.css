@@ -8207,30 +8207,59 @@ html.app-html::view-transition-new(root) {
   font-weight: 600;
 }
 
-.app-body .update-channel-hint {
+.app-body .update-channel-warning {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 12px;
   margin: 0;
-  padding: 10px 12px;
+  padding: 14px 16px;
   border: 1px solid var(--warn-line);
-  border-radius: 11px;
+  border-left: 4px solid var(--warn);
+  border-radius: 12px;
   background: var(--warn-soft);
   color: #f7ddac;
-  font-size: 0.76rem;
-  line-height: 1.5;
+  font-size: 0.84rem;
+  line-height: 1.55;
 }
 
-.app-body .update-channel-hint[hidden] {
+.app-body .update-channel-warning[hidden] {
   display: none;
 }
 
-.app-body .update-channel-hint .icon {
+.app-body .update-channel-warning-icon {
+  display: inline-flex;
   flex: none;
-  width: 0.9rem;
-  height: 0.9rem;
-  margin-top: 0.12rem;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 190, 92, 0.16);
   color: var(--warn);
+}
+
+.app-body .update-channel-warning-icon .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.app-body .update-channel-warning-body {
+  min-width: 0;
+}
+
+.app-body .update-channel-warning-body strong {
+  display: block;
+  margin-bottom: 3px;
+  color: #ffd591;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.app-body .update-channel-warning-body p {
+  margin: 0;
+  color: #f7ddac;
 }
 
 .app-body .update-rollback {
