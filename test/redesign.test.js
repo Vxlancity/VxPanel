@@ -121,14 +121,16 @@ test('admin pages show the admin stops in the top bar and a Back to panel button
   for (const pathname of adminPages) {
     const res = await owner.get(pathname);
     assert.equal(res.status, 200, pathname);
-    for (const marker of ['class="app-html"', 'class="app-body"', 'class="topbar"', 'topnav-item', 'topnav-back', 'Back to panel', 'class="dock"', '/assets/img/vx-mark.svg', 'Made by Vxlancity', 'VxPanel License 1.0', 'VxPanel v0.0.3', 'id="vx-palette-data"']) {
+    for (const marker of ['class="app-html"', 'class="app-body admin-view"', 'class="topbar"', 'topnav-item', 'topnav-back', 'Back to panel', 'class="dock"', '/assets/img/vx-mark.svg', 'Made by Vxlancity', 'VxPanel License 1.0', 'VxPanel v0.0.3', 'id="vx-palette-data"']) {
       assert.ok(res.text.includes(marker), `${pathname} has ${marker}`);
     }
-    assert.match(res.text, /<a class="topnav-item topnav-back" href="\/">/, `${pathname} has the Back to panel button`);
+    assert.match(res.text, /<a class="topnav-item topnav-back" href="\/"[^>]*>/, `${pathname} has the Back to panel button`);
+    const rail = /<nav class="rail-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text);
+    assert.ok(rail && rail[1].includes('href="/admin/audit"'), `${pathname} lists every admin stop in the small-screen drawer`);
     for (const oldMarker of ['class="admin-side"', 'class="admin-main"', 'data-admin-toggle', 'admin-html admin-body', 'class="subnav"']) {
       assert.equal(res.text.includes(oldMarker), false, `${pathname} has no admin sidebar or subnav (${oldMarker})`);
     }
-    const top = /<nav class="topnav"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text);
+    const top = /<nav class="topnav[^"]*"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text);
     assert.ok(top, `${pathname} has the top navigation`);
     const labels = [...top[1].matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
     assert.deepEqual(labels, ['Admin overview', 'User management', 'Role management', 'System status', 'Panel update', 'Activity log'], `${pathname} top bar lists only admin pages`);
