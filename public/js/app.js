@@ -379,6 +379,38 @@
     });
   });
 
+  // Admin area (small screens): the admin sidebar slides in like a drawer.
+  var adminToggles = Array.prototype.slice.call(document.querySelectorAll('[data-admin-toggle]'));
+  var adminScrim = document.querySelector('[data-admin-close]');
+
+  function setAdminNav(open) {
+    body.classList.toggle('admin-open', open);
+    adminToggles.forEach(function (button) {
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    if (open) {
+      var side = document.getElementById('admin-nav');
+      var first = side ? side.querySelector('a[href], button') : null;
+      if (first && first.focus) first.focus();
+    }
+  }
+
+  adminToggles.forEach(function (button) {
+    button.addEventListener('click', function () {
+      setAdminNav(!body.classList.contains('admin-open'));
+    });
+  });
+
+  if (adminScrim) {
+    adminScrim.addEventListener('click', function () {
+      setAdminNav(false);
+    });
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && body.classList.contains('admin-open')) setAdminNav(false);
+  });
+
   // Panel updater: check and update run in the background, the page polls the status endpoint.
   var updater = document.querySelector('[data-updater]');
   if (updater) {
