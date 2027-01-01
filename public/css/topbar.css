@@ -1,6 +1,7 @@
 /* ---------- Top bar: keep navigation items from overlapping the right side ---------- */
 
 .app-body .topnav {
+  padding: 3px 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -34,7 +35,7 @@
   max-width: 1560px;
 }
 
-@media (max-width: 1450px) {
+@media (max-width: 1536px) {
   .app-body .topbar .palette-kbd {
     display: none;
   }
@@ -59,7 +60,7 @@
   }
 }
 
-@media (max-width: 1320px) {
+@media (max-width: 1372px) {
   .app-body .topbar .user-chip-text {
     display: none;
   }
@@ -89,7 +90,7 @@
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1125px) {
   .app-body .topbar-brand-text .mono {
     display: none;
   }
@@ -101,5 +102,17 @@
   .app-body .topnav-item {
     padding: 0 7px;
     font-size: 0.8rem;
+  }
+}
+
+/* Below 1024px the top stops do not fit: use the burger menu and the dock. */
+
+@media (max-width: 1023px) {
+  .app-body .topnav {
+    display: none;
+  }
+
+  .app-body .topbar-burger {
+    display: inline-flex;
   }
 }
