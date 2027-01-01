@@ -1,7 +1,7 @@
 /* ---------- Top bar: keep navigation items from overlapping the right side ---------- */
 
 .app-body .topnav {
-  padding: 3px 0;
+  padding: 4px 0;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -16,12 +16,6 @@
   flex: none;
 }
 
-.app-body .topnav--admin .topnav-item {
-  gap: 4px;
-  padding: 0 8px;
-  font-size: 0.8rem;
-}
-
 .app-body .topnav-back {
   border: 1px solid var(--line-strong);
   color: var(--text);
@@ -33,11 +27,9 @@
   color: var(--accent-strong);
 }
 
-.app-body.admin-view .topbar-inner {
-  max-width: 1740px;
-}
+/* Standard pages: compact the right side only when space gets tight. */
 
-@media (max-width: 1680px) {
+@media (max-width: 1536px) {
   .app-body .topbar .palette-kbd {
     display: none;
   }
@@ -62,7 +54,7 @@
   }
 }
 
-@media (max-width: 1408px) {
+@media (max-width: 1372px) {
   .app-body .topbar .user-chip-text {
     display: none;
   }
@@ -77,30 +69,6 @@
 
   .app-body .topnav-item {
     padding: 0 9px;
-  }
-}
-
-@media (max-width: 1290px) {
-  .app-body .topnav-back {
-    width: 36px;
-    padding: 0;
-    justify-content: center;
-  }
-
-  .app-body .topnav-back span {
-    display: none;
-  }
-}
-
-@media (max-width: 1200px) {
-  .app-body.admin-view .topbar-brand-text {
-    display: none;
-  }
-
-  .app-body .topnav--admin .topnav-item {
-    gap: 3px;
-    padding: 0 6px;
-    font-size: 0.78rem;
   }
 }
 
@@ -128,5 +96,80 @@
 
   .app-body .topbar-burger {
     display: inline-flex;
+  }
+}
+
+/* Admin pages: six stops with icons need a wider bar and earlier compacting. */
+
+.app-body.admin-view .topbar-inner {
+  max-width: 1740px;
+}
+
+.app-body .topnav--admin .topnav-item {
+  gap: 4px;
+  padding: 0 8px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 1680px) {
+  .app-body.admin-view .topbar .palette-kbd {
+    display: none;
+  }
+
+  .app-body.admin-view .topbar .palette-open {
+    width: 36px;
+    padding: 0;
+  }
+
+  .app-body.admin-view .topbar .pill span:last-child {
+    display: none;
+  }
+
+  .app-body.admin-view .topbar .pill {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .app-body.admin-view .topbar-inner {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 1408px) {
+  .app-body.admin-view .topbar .user-chip-text {
+    display: none;
+  }
+
+  .app-body.admin-view .topbar .user-chip {
+    padding: 3px;
+  }
+
+  .app-body.admin-view .topnav {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 1290px) {
+  .app-body.admin-view .topnav-back {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .app-body.admin-view .topnav-back span {
+    display: none;
+  }
+}
+
+@media (max-width: 1200px) {
+  .app-body.admin-view .topbar-brand-text {
+    display: none;
+  }
+
+  .app-body .topnav--admin .topnav-item {
+    gap: 3px;
+    padding: 0 6px;
+    font-size: 0.78rem;
   }
 }
