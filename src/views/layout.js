@@ -52,7 +52,8 @@ function head(title, description = 'VxPanel – self-hosted game server panel') 
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/img/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="/assets/css/app.css">`;
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <link rel="stylesheet" href="/assets/css/topbar.css">`;
 }
 
 function brand(version) {
@@ -153,14 +154,30 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
   const activeList = Array.isArray(active) ? active : [active];
   const adminActive = activeList.some((key) => String(key).startsWith('admin'));
 
-  // Admin pages open the separate admin area with its own sidebar.
-  if (adminActive) return renderAdmin(ctx, { title, kicker, heading, sub, active: activeList, actions, body, crumbs });
+  // Admin pages: the top bar shows the admin stops instead of the main stops.
+  const adminGroup = NAV.find((group) => group.group === 'Administration');
+  const adminItems = adminActive && adminGroup ? adminGroup.items.filter((item) => !item.perm || can(item.perm)) : [];
 
   // Drawer menu (small screens): full text menu with icons, no numbers.
   const drawerGroups = NAV.map((group) => {
     if (group.group === 'Administration') {
-      // One entry opens the separate admin area; its pages live in the admin sidebar.
+      // On admin pages the drawer lists every admin stop (the top bar is hidden
+      // on small screens). Else one entry opens the admin area.
       if (!can('admin.view')) return '';
+      if (adminActive) {
+        return `<div class="rail-group">
+      <p class="rail-cap mono">Administration</p>
+      ${adminItems
+        .map((item) => {
+          const isActive = activeList.includes(item.active);
+          return `<a class="rail-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>
+            <span class="rail-ico">${icon(item.icon)}</span>
+            <span class="rail-label">${esc(item.label)}</span>
+          </a>`;
+        })
+        .join('')}
+    </div>`;
+      }
       return `<div class="rail-group">
       <p class="rail-cap mono">Administration</p>
       <a class="rail-item rail-item--admin" href="/admin">
@@ -185,16 +202,23 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
     </div>`;
   }).join('');
 
-  // Top bar: the main stops plus an Admin entry when the user may open it.
+  // Top bar: on admin pages the admin stops replace the main stops. Else the
+  // main stops plus an Admin entry when the user may open it.
   const topItems = NAV.flatMap((group) => group.items).filter((item) => item.dock && (!item.perm || can(item.perm)));
-  const topnav =
-    topItems
-      .map((item) => {
-        const isActive = activeList.includes(item.active);
-        return `<a class="topnav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`;
-      })
-      .join('') +
-    (can('admin.view') ? `<a class="topnav-item" href="/admin">${icon('grid')}<span>Admin</span></a>` : '');
+  const topnav = adminActive
+    ? adminItems
+        .map((item) => {
+          const isActive = activeList.includes(item.active);
+          return `<a class="topnav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`;
+        })
+        .join('')
+    : topItems
+        .map((item) => {
+          const isActive = activeList.includes(item.active);
+          return `<a class="topnav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`;
+        })
+        .join('') +
+      (can('admin.view') ? `<a class="topnav-item" href="/admin">${icon('grid')}<span>Admin</span></a>` : '');
 
   // The dock (small screens): the five main stops plus a button that opens the drawer.
   const dockItems = NAV.flatMap((group) => group.items).filter((item) => item.dock && (!item.perm || can(item.perm)));
@@ -216,7 +240,7 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
 <head>
   ${head(title)}
 </head>
-<body class="app-body">
+<body class="app-body${adminActive ? ' admin-view' : ''}">
   <a class="skip-link" href="#main">Skip to content</a>
   ${iconSprite()}
   <header class="topbar">
@@ -226,7 +250,7 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
         <img src="/assets/img/vx-mark.svg" width="30" height="30" alt="">
         <span class="topbar-brand-text"><strong>VxPanel</strong><span class="mono">v${esc(config.version)}</span></span>
       </a>
-      <nav class="topnav" aria-label="Main navigation">${topnav}</nav>
+      <nav class="topnav${adminActive ? ' topnav--admin' : ''}" aria-label="${adminActive ? 'Admin navigation' : 'Main navigation'}">${topnav}</nav>
       <div class="topbar-right">
         <button class="icon-btn palette-open" type="button" data-palette-open aria-label="Search pages and servers" title="Search (Ctrl+K)">${icon('search')}<kbd class="palette-kbd mono">Ctrl K</kbd></button>
         <span class="pill pill--live"><span class="status-dot" aria-hidden="true"></span><span>Panel online</span></span>
@@ -234,6 +258,7 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
           <span class="avatar avatar--sm" aria-hidden="true">${esc(initials(user.name))}</span>
           <span class="user-chip-text"><strong>${esc(user.name)}</strong><span class="mono">${esc(role.name)}</span></span>
         </a>
+        ${adminActive ? `<a class="topnav-item topnav-back" href="/" aria-label="Back to panel" title="Back to panel">${icon('arrow-left')}<span>Back to panel</span></a>` : ''}
       </div>
     </div>
   </header>
@@ -277,82 +302,6 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
     ${dock}
     <button class="dock-item dock-menu" type="button" data-rail-toggle aria-controls="rail" aria-expanded="false" aria-label="Open the full menu">${icon('menu')}<span>Menu</span></button>
   </nav>
-  ${paletteHtml(paletteJson)}
-</body>
-</html>`;
-}
-
-/**
- * Admin area: a separate sub-panel with its own sidebar. It lists only the
- * admin pages plus a way back to the normal panel. On small screens the
- * sidebar slides in from the left.
- */
-function renderAdmin(ctx, { title, kicker, heading, sub = '', active = [], actions = '', body, crumbs = [] }) {
-  const { user, role, can, csrf, config, query } = ctx;
-  const activeList = Array.isArray(active) ? active : [active];
-  const adminGroup = NAV.find((group) => group.group === 'Administration');
-  const adminItems = adminGroup ? adminGroup.items.filter((item) => !item.perm || can(item.perm)) : [];
-  const sideNav = adminItems
-    .map((item) => {
-      const isActive = activeList.includes(item.active);
-      return `<a class="admin-nav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`;
-    })
-    .join('');
-  const crumbHtml = buildCrumbs(title, crumbs);
-  const paletteJson = buildPalette(ctx);
-
-  return `<!DOCTYPE html>
-<html lang="en" class="app-html admin-html">
-<head>
-  ${head(title)}
-</head>
-<body class="app-body admin-body">
-  <a class="skip-link" href="#main">Skip to content</a>
-  ${iconSprite()}
-  <div class="admin-scrim" data-admin-close></div>
-  <aside class="admin-side" id="admin-nav" aria-label="Administration">
-    <div class="admin-side-head">
-      <a class="admin-brand" href="/admin" aria-label="VxPanel admin area">
-        <img src="/assets/img/vx-mark.svg" width="32" height="32" alt="">
-        <span class="admin-brand-text"><strong>VxPanel</strong><span class="mono">panel v${esc(config.version)}</span></span>
-      </a>
-      <button class="admin-close" type="button" data-admin-toggle aria-controls="admin-nav" aria-expanded="false" aria-label="Close the admin navigation">${icon('x')}</button>
-    </div>
-    <p class="admin-area-tag mono"><span class="status-dot" aria-hidden="true"></span><span>Admin area</span></p>
-    <nav class="admin-nav" aria-label="Admin pages">${sideNav}</nav>
-    <div class="admin-side-rest">
-      <a class="admin-back" href="/">${icon('arrow-left')}<span>Back to panel</span></a>
-      <div class="admin-side-foot">
-        <a class="rail-user" href="/settings" title="Your profile">
-          <span class="avatar" aria-hidden="true">${esc(initials(user.name))}</span>
-          <span class="rail-user-text">
-            <strong>${esc(user.name)}</strong>
-            <span class="mono">${esc(role.name)}</span>
-          </span>
-        </a>
-        <form method="post" action="/logout" class="rail-logout-form">
-          ${csrfField(csrf)}
-          <button class="rail-item rail-logout" type="submit" title="Sign out">${icon('logout')}<span class="rail-label">Sign out</span></button>
-        </form>
-        ${watermark('watermark--rail')}
-      </div>
-    </div>
-  </aside>
-  <div class="admin-main">
-    <header class="admin-top">
-      <button class="admin-burger" type="button" data-admin-toggle aria-controls="admin-nav" aria-expanded="false" aria-label="Open or close the admin navigation">${icon('menu')}</button>
-      <span class="admin-top-area mono">Admin area</span>
-      <button class="icon-btn admin-top-search" type="button" data-palette-open aria-label="Search pages and servers" title="Search (Ctrl+K)">${icon('search')}</button>
-      <a class="admin-top-back" href="/">${icon('arrow-left')}<span>Back to panel</span></a>
-    </header>
-    <main id="main" class="content admin-content" tabindex="-1">
-      ${skeletonHtml()}
-      ${plateHtml(kicker, heading, sub, crumbHtml, actions)}
-      ${flashMessages(query)}
-      ${body}
-      ${footerHtml(config)}
-    </main>
-  </div>
   ${paletteHtml(paletteJson)}
 </body>
 </html>`;
