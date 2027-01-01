@@ -153,27 +153,14 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
   const activeList = Array.isArray(active) ? active : [active];
   const adminActive = activeList.some((key) => String(key).startsWith('admin'));
 
-  // Admin pages: the admin stops sit in a horizontal row under the top bar.
+  // Admin pages: the top bar shows the admin stops instead of the main stops.
   const adminGroup = NAV.find((group) => group.group === 'Administration');
   const adminItems = adminActive && adminGroup ? adminGroup.items.filter((item) => !item.perm || can(item.perm)) : [];
-  const adminSubnav = adminItems.length
-    ? `<div class="subnav">
-    <div class="subnav-inner">
-      <span class="subnav-label mono">Admin area</span>
-      <nav class="subnav-items" aria-label="Admin pages">${adminItems
-        .map((item) => {
-          const isActive = activeList.includes(item.active);
-          return `<a class="subnav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`;
-        })
-        .join('')}</nav>
-    </div>
-  </div>`
-    : '';
 
   // Drawer menu (small screens): full text menu with icons, no numbers.
   const drawerGroups = NAV.map((group) => {
     if (group.group === 'Administration') {
-      // One entry opens the separate admin area; its pages live in the admin sidebar.
+      // One entry opens the admin area; its pages live in the top bar there.
       if (!can('admin.view')) return '';
       return `<div class="rail-group">
       <p class="rail-cap mono">Administration</p>
@@ -199,16 +186,23 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
     </div>`;
   }).join('');
 
-  // Top bar: the main stops plus an Admin entry when the user may open it.
+  // Top bar: on admin pages the admin stops replace the main stops. Else the
+  // main stops plus an Admin entry when the user may open it.
   const topItems = NAV.flatMap((group) => group.items).filter((item) => item.dock && (!item.perm || can(item.perm)));
-  const topnav =
-    topItems
-      .map((item) => {
-        const isActive = activeList.includes(item.active);
-        return `<a class="topnav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`;
-      })
-      .join('') +
-    (can('admin.view') ? `<a class="topnav-item${adminActive ? ' is-active' : ''}" href="/admin"${adminActive ? ' aria-current="page"' : ''}>${icon('grid')}<span>Admin</span></a>` : '');
+  const topnav = adminActive
+    ? adminItems
+        .map((item) => {
+          const isActive = activeList.includes(item.active);
+          return `<a class="topnav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`;
+        })
+        .join('')
+    : topItems
+        .map((item) => {
+          const isActive = activeList.includes(item.active);
+          return `<a class="topnav-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`;
+        })
+        .join('') +
+      (can('admin.view') ? `<a class="topnav-item" href="/admin">${icon('grid')}<span>Admin</span></a>` : '');
 
   // The dock (small screens): the five main stops plus a button that opens the drawer.
   const dockItems = NAV.flatMap((group) => group.items).filter((item) => item.dock && (!item.perm || can(item.perm)));
@@ -240,7 +234,7 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
         <img src="/assets/img/vx-mark.svg" width="30" height="30" alt="">
         <span class="topbar-brand-text"><strong>VxPanel</strong><span class="mono">v${esc(config.version)}</span></span>
       </a>
-      <nav class="topnav" aria-label="Main navigation">${topnav}</nav>
+      <nav class="topnav" aria-label="${adminActive ? 'Admin navigation' : 'Main navigation'}">${topnav}</nav>
       <div class="topbar-right">
         <button class="icon-btn palette-open" type="button" data-palette-open aria-label="Search pages and servers" title="Search (Ctrl+K)">${icon('search')}<kbd class="palette-kbd mono">Ctrl K</kbd></button>
         <span class="pill pill--live"><span class="status-dot" aria-hidden="true"></span><span>Panel online</span></span>
@@ -248,10 +242,10 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
           <span class="avatar avatar--sm" aria-hidden="true">${esc(initials(user.name))}</span>
           <span class="user-chip-text"><strong>${esc(user.name)}</strong><span class="mono">${esc(role.name)}</span></span>
         </a>
+        ${adminActive ? `<a class="topnav-item topnav-back" href="/">${icon('arrow-left')}<span>Back to panel</span></a>` : ''}
       </div>
     </div>
   </header>
-  ${adminSubnav}
   <aside class="rail" id="rail" aria-label="Panel navigation">
     <div class="rail-top">
       <a class="rail-brand" href="/" aria-label="VxPanel – dashboard">
