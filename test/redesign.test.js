@@ -107,7 +107,7 @@ test('redesign CSS is scoped to panel pages and drops cut corners', () => {
   }
 });
 
-test('the admin area is a separate sub-panel with its own sidebar', async (t) => {
+test('the admin area uses the panel top bar with the admin stops in a row under it', async (t) => {
   const srv = await startTestServer();
   t.after(() => srv.close());
   await srv.addUser({ name: 'Ada Owner', email: 'owner@example.com', password: OWNER_PASSWORD, roleSlug: 'owner' });
@@ -121,23 +121,23 @@ test('the admin area is a separate sub-panel with its own sidebar', async (t) =>
   for (const pathname of adminPages) {
     const res = await owner.get(pathname);
     assert.equal(res.status, 200, pathname);
-    for (const marker of ['class="app-html admin-html"', 'class="app-body admin-body"', 'class="admin-side"', 'class="admin-nav"', 'admin-nav-item', 'Admin area', 'Back to panel', 'data-admin-toggle', 'data-admin-close', '/assets/img/vx-mark.svg', 'href="/"', 'Made by Vxlancity', 'VxPanel License 1.0', 'VxPanel v0.0.3', 'id="vx-palette-data"']) {
+    for (const marker of ['class="app-html"', 'class="app-body"', 'class="topbar"', 'class="subnav"', 'class="subnav-items"', 'subnav-item', 'Admin area', 'topnav-item', 'class="dock"', '/assets/img/vx-mark.svg', 'Made by Vxlancity', 'VxPanel License 1.0', 'VxPanel v0.0.3', 'id="vx-palette-data"']) {
       assert.ok(res.text.includes(marker), `${pathname} has ${marker}`);
     }
-    for (const panelMarker of ['class="topbar"', 'class="dock"', 'class="rail-scrim"', 'class="subnav"', 'data-rail-toggle']) {
-      assert.equal(res.text.includes(panelMarker), false, `${pathname} has no panel chrome (${panelMarker})`);
+    for (const oldMarker of ['class="admin-side"', 'class="admin-main"', 'data-admin-toggle', 'admin-html admin-body']) {
+      assert.equal(res.text.includes(oldMarker), false, `${pathname} has no admin sidebar (${oldMarker})`);
     }
-    const side = /<nav class="admin-nav"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text);
-    assert.ok(side, `${pathname} has the admin sidebar`);
-    const labels = [...side[1].matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
-    assert.deepEqual(labels, ['Admin overview', 'User management', 'Role management', 'System status', 'Panel update', 'Activity log'], `${pathname} sidebar lists only admin pages`);
-    assert.ok(res.text.includes('class="admin-back" href="/"'), `${pathname} links back to the panel`);
-    assert.match(res.text, /<a class="admin-nav-item is-active" href="\/admin[^"]*" aria-current="page">/, `${pathname} marks its entry in the admin sidebar`);
+    const sub = /<nav class="subnav-items"[^>]*>([\s\S]*?)<\/nav>/.exec(res.text);
+    assert.ok(sub, `${pathname} has the admin row under the top bar`);
+    const labels = [...sub[1].matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
+    assert.deepEqual(labels, ['Admin overview', 'User management', 'Role management', 'System status', 'Panel update', 'Activity log'], `${pathname} admin row lists only admin pages`);
+    assert.match(res.text, /<a class="topnav-item is-active" href="\/admin" aria-current="page">/, `${pathname} marks Admin in the top bar`);
+    assert.match(res.text, /<a class="subnav-item is-active" href="\/admin[^"]*" aria-current="page">/, `${pathname} marks its entry in the admin row`);
   }
   const overview = await owner.get('/admin');
   assert.ok(overview.text.includes('href="/admin/update"'), 'overview quick-links to the updater');
   const userDetail = await owner.get('/admin/users?q=ada');
-  assert.ok(userDetail.text.includes('class="admin-side"'), 'admin user management stays in the admin area');
+  assert.ok(userDetail.text.includes('class="subnav"'), 'admin user management stays in the admin area');
 
   // Owner: the normal panel drawer has one Admin entry that opens the admin area.
   const home = await owner.get('/');
