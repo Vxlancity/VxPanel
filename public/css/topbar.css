@@ -16,8 +16,10 @@
   flex: none;
 }
 
-.app-body .topnav--admin .topnav-item .icon {
-  display: none;
+.app-body .topnav--admin .topnav-item {
+  gap: 4px;
+  padding: 0 8px;
+  font-size: 0.8rem;
 }
 
 .app-body .topnav-back {
@@ -32,10 +34,10 @@
 }
 
 .app-body.admin-view .topbar-inner {
-  max-width: 1560px;
+  max-width: 1740px;
 }
 
-@media (max-width: 1536px) {
+@media (max-width: 1680px) {
   .app-body .topbar .palette-kbd {
     display: none;
   }
@@ -60,7 +62,7 @@
   }
 }
 
-@media (max-width: 1372px) {
+@media (max-width: 1408px) {
   .app-body .topbar .user-chip-text {
     display: none;
   }
@@ -78,7 +80,7 @@
   }
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1290px) {
   .app-body .topnav-back {
     width: 36px;
     padding: 0;
@@ -87,6 +89,18 @@
 
   .app-body .topnav-back span {
     display: none;
+  }
+}
+
+@media (max-width: 1200px) {
+  .app-body.admin-view .topbar-brand-text {
+    display: none;
+  }
+
+  .app-body .topnav--admin .topnav-item {
+    gap: 3px;
+    padding: 0 6px;
+    font-size: 0.78rem;
   }
 }
 
