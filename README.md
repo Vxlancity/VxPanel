@@ -105,6 +105,12 @@ npm test
 
 Supported systems: **Ubuntu 22.04 / 24.04 LTS**, **Debian 11 / 12 / 13**. Run as root.
 
+On any other system (for example Ubuntu 26.04) `setup.sh` asks on the terminal whether to try it
+anyway. The default answer is **No**. Only an explicit yes (`y`, `Y`, `yes` or `ja`) continues, with a
+warning. This is a **test run**: the system is not supported yet and not everything will work.
+Without a terminal (for example in a pipe without input) it stops and installs nothing, unless you
+pass `--force-unsupported` (continues with the same test-run warning).
+
 ```bash
 sudo bash setup.sh
 ```
@@ -114,7 +120,8 @@ The website installer (`install.sh` from the VxPanel website) clones
 
 What `setup.sh` does:
 
-1. Checks the system (Linux, supported Ubuntu/Debian version, systemd, root).
+1. Checks the system (Linux, supported Ubuntu/Debian version, systemd, root). On an unsupported
+   version it asks before it continues (test run, default No); `--force-unsupported` skips the question.
 2. Checks for **Node.js 22**; if it is missing or older, installs Node.js 22 from NodeSource with apt.
 3. Installs the npm dependencies (`npm ci --omit=dev`).
 4. Creates the system user `vxpanel` (no login shell).
@@ -127,8 +134,8 @@ What `setup.sh` does:
 8. Writes `/etc/systemd/system/vxpanel.service`, enables and starts it, waits until `/login` answers.
 9. Prints the URL, the owner e-mail and the service commands.
 
-Options: `--port PORT`, `--email EMAIL`, `--name NAME`, `--password-stdin`, `--no-service`
-(local install without root/systemd, does not start the panel), `-h`.
+Options: `--port PORT`, `--email EMAIL`, `--name NAME`, `--password-stdin`, `--force-unsupported`,
+`--no-service` (local install without root/systemd, does not start the panel), `-h`.
 
 Every error ends the script with exit code 1 and a clear message. `.env` is created with mode 640,
 the data folder with mode 700, both owned by the `vxpanel` service user.

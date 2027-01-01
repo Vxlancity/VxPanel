@@ -37,6 +37,7 @@ test('setup.sh help, bad option and syntax', () => {
   assert.equal(help.status, 0);
   assert.match(help.stdout, /VxPanel setup/);
   assert.match(help.stdout, /--password-stdin/);
+  assert.match(help.stdout, /--force-unsupported/);
   const bad = spawnSync('bash', [path.join(ROOT, 'setup.sh'), '--does-not-exist'], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /Unknown option/);
@@ -122,6 +123,124 @@ test('setup.sh --no-service writes .env, creates the owner and the panel starts'
   assert.equal(fs.readFileSync(path.join(dir, '.env'), 'utf8'), env, '.env is not overwritten');
   const db2 = JSON.parse(fs.readFileSync(path.join(dir, 'data', 'db.json'), 'utf8'));
   assert.equal(db2.users.filter((u) => u.email === 'owner@test.local').length, 1);
+});
+
+test('setup.sh runs from a pipe (curl | bash) without the BASH_SOURCE unbound error', (t) => {
+  const script = fs.readFileSync(path.join(ROOT, 'setup.sh'), 'utf8');
+  const help = spawnSync('bash', ['-s', '--', '--help'], {
+    input: script,
+    encoding: 'utf8',
+    env: { ...process.env, NO_COLOR: '1' },
+  });
+  assert.equal(help.status, 0, `stdout:\n${help.stdout}\nstderr:\n${help.stderr}`);
+  assert.match(help.stdout, /VxPanel setup/);
+  assert.equal(help.stderr.includes('unbound variable'), false, 'no unbound variable on a pipe start');
+
+  const dir = copyProject();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const res = spawnSync('bash', ['-s', '--', '--no-service', '--port', '34569', '--email', 'owner@test.local'], {
+    cwd: dir,
+    input: fs.readFileSync(path.join(dir, 'setup.sh'), 'utf8'),
+    encoding: 'utf8',
+    timeout: 240000,
+    env: { ...process.env, NO_COLOR: '1' },
+  });
+  assert.equal(res.status, 0, `stdout:\n${res.stdout}\nstderr:\n${res.stderr}`);
+  assert.equal(res.stderr.includes('unbound variable'), false, 'no unbound variable in the pipe setup');
+  assert.match(res.stdout, /Local setup complete/);
+  assert.ok(fs.existsSync(path.join(dir, '.env')), '.env was created from the pipe setup');
+});
+
+/**
+ * Prepare a copy that pretends to be root on Ubuntu 26.04 and without systemd,
+ * so the unsupported-system check runs without touching the real system.
+ */
+function patchSetupToUnsupportedSystem(dir) {
+  const fixture = path.join(dir, 'os-release-unsupported');
+  fs.writeFileSync(fixture, 'ID=ubuntu\nVERSION_ID="26.04"\nPRETTY_NAME="Ubuntu 26.04 LTS"\n');
+  const file = path.join(dir, 'setup.sh');
+  let text = fs.readFileSync(file, 'utf8');
+  text = text.replace('if [ -r /etc/os-release ]; then', `if [ -r "${fixture}" ]; then`);
+  text = text.replace('. /etc/os-release', `. "${fixture}"`);
+  text = text.replace('[ "$(id -u)" -ne 0 ]', '[ 0 -ne 0 ]');
+  text = text.replace('[ ! -d /run/systemd/system ]', `[ ! -d "${path.join(dir, 'no-systemd')}" ]`);
+  assert.match(text, /os-release-unsupported/, 'test copy reads the fixture');
+  assert.match(text, /no-systemd/, 'test copy has no systemd');
+  fs.writeFileSync(file, text);
+}
+
+test('setup.sh asks on an unsupported system: default no, yes continues as a test run', (t) => {
+  const hasScript = spawnSync('bash', ['-c', 'command -v script'], { encoding: 'utf8' }).status === 0;
+  if (!hasScript) {
+    t.skip('util-linux script is not available to emulate a terminal');
+    return;
+  }
+  for (const [label, input, shouldContinue] of [
+    ['no', 'n\n', false],
+    ['empty (default)', '\n', false],
+    ['yes', 'y\n', true],
+    ['ja', 'ja\n', true],
+  ]) {
+    const dir = copyProject();
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    patchSetupToUnsupportedSystem(dir);
+    const command = `bash "${path.join(dir, 'setup.sh')}" 2>&1`;
+    const res = spawnSync('script', ['-qec', command, '/dev/null'], {
+      cwd: dir,
+      input,
+      encoding: 'utf8',
+      timeout: 60000,
+      env: { ...process.env, NO_COLOR: '1' },
+    });
+    const output = `${res.stdout}\n${res.stderr}`;
+    assert.match(output, /not supported yet \(ubuntu 26\.04\)/, `${label}: asks first`);
+    assert.match(output, /test run/, `${label}: says it is a test run`);
+    assert.match(output, /\[y\/N\]/, `${label}: default is No`);
+    if (shouldContinue) {
+      assert.match(output, /Continuing as a test run/, `${label}: continues after yes`);
+      assert.match(output, /systemd was not found/, `${label}: next check runs after yes`);
+    } else {
+      assert.match(output, /Nothing was installed/, `${label}: stops after no`);
+      assert.equal(output.includes('systemd was not found'), false, `${label}: stops before later checks`);
+    }
+    assert.equal(fs.existsSync(path.join(dir, '.env')), false, `${label}: nothing is installed`);
+  }
+});
+
+test('setup.sh on an unsupported system without a TTY stops, unless --force-unsupported is set', (t) => {
+  const dir = copyProject();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  patchSetupToUnsupportedSystem(dir);
+
+  // Pipe without input: even a "y" on stdin must not count without a terminal.
+  for (const input of ['', 'y\n']) {
+    const res = spawnSync('bash', [path.join(dir, 'setup.sh')], {
+      cwd: dir,
+      input,
+      encoding: 'utf8',
+      timeout: 60000,
+      env: { ...process.env, NO_COLOR: '1' },
+    });
+    assert.equal(res.status, 1, `no TTY: exit code (input ${JSON.stringify(input)})`);
+    assert.match(res.stderr, /Unsupported system: ubuntu 26\.04/, 'no TTY: clear message');
+    assert.match(res.stderr, /Unsupported system[^\n]*Nothing was installed/, 'no TTY: stops with the old result');
+    assert.match(res.stderr, /--force-unsupported/, 'no TTY: names the flag');
+    assert.equal(res.stderr.includes('systemd was not found'), false, 'no TTY: does not continue');
+    assert.equal(fs.existsSync(path.join(dir, '.env')), false, 'no TTY: nothing is installed');
+  }
+
+  const forced = spawnSync('bash', [path.join(dir, 'setup.sh'), '--force-unsupported'], {
+    cwd: dir,
+    input: '',
+    encoding: 'utf8',
+    timeout: 60000,
+    env: { ...process.env, NO_COLOR: '1' },
+  });
+  assert.equal(forced.status, 1, 'forced: stops at the next check in this test copy');
+  assert.match(forced.stderr, /Continuing because --force-unsupported is set/, 'forced: warns');
+  assert.match(forced.stderr, /test run/, 'forced: says it is a test run');
+  assert.match(forced.stderr, /systemd was not found/, 'forced: continues past the system check');
+  assert.equal(fs.existsSync(path.join(dir, '.env')), false, 'forced: nothing is installed');
 });
 
 test('setup.sh rejects a weak owner password with a clear error', { timeout: 300000 }, (t) => {

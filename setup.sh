@@ -17,6 +17,7 @@
 #   --email EMAIL        Owner e-mail address (default: owner@vxpanel.local)
 #   --name NAME          Owner display name (default: Owner)
 #   --password-stdin     Read the owner password from standard input
+#   --force-unsupported  Continue on an unsupported system (test run, warns)
 #   --no-service         Local install only: no root, no systemd, no start
 #   -h, --help           Show this help
 #
@@ -27,7 +28,13 @@ set -Eeuo pipefail
 SERVICE_NAME="vxpanel"
 APP_USER="vxpanel"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
-INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SETUP_SOURCE="${BASH_SOURCE[0]:-}"
+if [ -n "$SETUP_SOURCE" ]; then
+  INSTALL_DIR="$(cd "$(dirname "$SETUP_SOURCE")" 2>/dev/null && pwd || pwd)"
+else
+  # Running from a pipe: there is no script path.
+  INSTALL_DIR="$(pwd)"
+fi
 ENV_FILE="${INSTALL_DIR}/.env"
 DATA_DIR="${INSTALL_DIR}/data"
 NODE_MAJOR_REQUIRED=22
@@ -38,6 +45,7 @@ OWNER_NAME="Owner"
 OWNER_PASSWORD=""
 PASSWORD_STDIN=0
 NO_SERVICE=0
+FORCE_UNSUPPORTED=0
 GENERATED_PASSWORD=""
 HAS_TTY=0
 NODE_BIN=""
@@ -89,12 +97,16 @@ Options:
   --email EMAIL        Owner e-mail address (default: owner@vxpanel.local)
   --name NAME          Owner display name (default: Owner)
   --password-stdin     Read the owner password from standard input (first line)
+  --force-unsupported  Continue on an unsupported system (test run, warns)
   --no-service         Local install only: no root, no systemd, do not start
   -h, --help           Show this help
 
 Supported systems (full install, root access):
   Ubuntu 22.04 LTS, Ubuntu 24.04 LTS
   Debian 11, Debian 12, Debian 13
+  On any other system setup.sh asks on the terminal whether to try it
+  anyway (default: No). This is a test run and not everything will work.
+  Without a terminal (no TTY) it stops, unless --force-unsupported is set.
 
 What it does:
   1. Checks the system and Node.js 22 (installs Node.js 22 when missing)
@@ -143,6 +155,10 @@ while [ "$#" -gt 0 ]; do
       PASSWORD_STDIN=1
       shift
       ;;
+    --force-unsupported)
+      FORCE_UNSUPPORTED=1
+      shift
+      ;;
     --no-service)
       NO_SERVICE=1
       shift
@@ -183,13 +199,47 @@ if [ -r /etc/os-release ]; then
   OS_VERSION="${VERSION_ID:-}"
 fi
 
+if [ -t 0 ] || [ -t 1 ]; then
+  if { exec 3<>/dev/tty; } 2>/dev/null; then
+    HAS_TTY=1
+  fi
+fi
+
+ask_unsupported_confirm() {
+  # Ask on the terminal. Default is No. Only an explicit yes continues.
+  local answer=""
+  printf '%s\n' "" >&3
+  printf '%s\n' "VxPanel warning: This system is not supported yet (${OS_ID:-unknown} ${OS_VERSION:-unknown})." >&3
+  printf '%s\n' "Supported: Ubuntu 22.04/24.04 LTS and Debian 11/12/13." >&3
+  printf '%s\n' "This is a test run. Not everything will work." >&3
+  printf '%s' "Try the installation anyway? [y/N]: " >&3
+  IFS= read -r answer <&3 || answer=""
+  answer="$(printf '%s' "$answer" | tr -d '[:space:]')"
+  case "$answer" in
+    y|Y|yes|YES|Yes|ja|JA|Ja) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 if [ "$NO_SERVICE" -eq 0 ]; then
   case "${OS_ID}:${OS_VERSION}" in
     ubuntu:22.04|ubuntu:24.04|debian:11|debian:12|debian:13)
       log "Detected ${PRETTY_NAME:-$OS_ID $OS_VERSION}."
       ;;
     *)
-      die "Unsupported system: ${OS_ID:-unknown} ${OS_VERSION:-unknown}. Supported: Ubuntu 22.04/24.04 LTS and Debian 11/12/13. Nothing was installed."
+      UNSUPPORTED_MSG="Unsupported system: ${OS_ID:-unknown} ${OS_VERSION:-unknown}. Supported: Ubuntu 22.04/24.04 LTS and Debian 11/12/13."
+      if [ "$FORCE_UNSUPPORTED" -eq 1 ]; then
+        warn "${UNSUPPORTED_MSG} Continuing because --force-unsupported is set. This is a test run: not everything will work."
+      elif [ "$HAS_TTY" -eq 1 ]; then
+        if ask_unsupported_confirm; then
+          FORCE_UNSUPPORTED=1
+          warn "${UNSUPPORTED_MSG} Continuing as a test run because you answered yes: not everything will work."
+        else
+          die "${UNSUPPORTED_MSG} Nothing was installed. Use --force-unsupported to try it anyway (test run)."
+        fi
+      else
+        die "${UNSUPPORTED_MSG} Nothing was installed. No terminal for a question; use --force-unsupported to try it anyway (test run)."
+      fi
       ;;
   esac
 else
@@ -202,12 +252,6 @@ if [ "$NO_SERVICE" -eq 0 ] && [ ! -d /run/systemd/system ]; then
 fi
 
 # ---------- Interactive input helpers ----------
-
-if [ -t 0 ] || [ -t 1 ]; then
-  if exec 3<>/dev/tty 2>/dev/null; then
-    HAS_TTY=1
-  fi
-fi
 
 ask() {
   # ask "prompt" "default" -> prints the answer
