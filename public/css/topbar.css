@@ -1,0 +1,90 @@
+/* ---------- Top bar: keep navigation items from overlapping the right side ---------- */
+
+.app-body .topnav {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.app-body .topnav::-webkit-scrollbar {
+  display: none;
+}
+
+.app-body .topnav-item {
+  flex: none;
+}
+
+.app-body .topnav--admin .topnav-item .icon {
+  display: none;
+}
+
+.app-body .topnav-back {
+  border: 1px solid var(--line-strong);
+  color: var(--text);
+}
+
+.app-body .topnav-back:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.app-body.admin-view .topbar-inner {
+  max-width: 1560px;
+}
+
+@media (max-width: 1450px) {
+  .app-body .topbar .palette-kbd {
+    display: none;
+  }
+
+  .app-body .topbar .palette-open {
+    width: 36px;
+    padding: 0;
+  }
+
+  .app-body .topbar .pill span:last-child {
+    display: none;
+  }
+
+  .app-body .topbar .pill {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .app-body .topbar-inner {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 1320px) {
+  .app-body .topbar .user-chip-text {
+    display: none;
+  }
+
+  .app-body .topbar .user-chip {
+    padding: 3px;
+  }
+
+  .app-body .topnav {
+    margin-left: 0;
+  }
+
+  .app-body .topnav-item {
+    padding: 0 9px;
+  }
+}
+
+@media (max-width: 1120px) {
+  .app-body .topnav-back {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .app-body .topnav-back span {
+    display: none;
+  }
+}

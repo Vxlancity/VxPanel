@@ -52,7 +52,8 @@ function head(title, description = 'VxPanel – self-hosted game server panel') 
   <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/img/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" sizes="180x180">
-  <link rel="stylesheet" href="/assets/css/app.css">`;
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <link rel="stylesheet" href="/assets/css/topbar.css">`;
 }
 
 function brand(version) {
@@ -160,8 +161,23 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
   // Drawer menu (small screens): full text menu with icons, no numbers.
   const drawerGroups = NAV.map((group) => {
     if (group.group === 'Administration') {
-      // One entry opens the admin area; its pages live in the top bar there.
+      // On admin pages the drawer lists every admin stop (the top bar is hidden
+      // on small screens). Else one entry opens the admin area.
       if (!can('admin.view')) return '';
+      if (adminActive) {
+        return `<div class="rail-group">
+      <p class="rail-cap mono">Administration</p>
+      ${adminItems
+        .map((item) => {
+          const isActive = activeList.includes(item.active);
+          return `<a class="rail-item${isActive ? ' is-active' : ''}" href="${item.href}"${isActive ? ' aria-current="page"' : ''}>
+            <span class="rail-ico">${icon(item.icon)}</span>
+            <span class="rail-label">${esc(item.label)}</span>
+          </a>`;
+        })
+        .join('')}
+    </div>`;
+      }
       return `<div class="rail-group">
       <p class="rail-cap mono">Administration</p>
       <a class="rail-item rail-item--admin" href="/admin">
@@ -224,7 +240,7 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
 <head>
   ${head(title)}
 </head>
-<body class="app-body">
+<body class="app-body${adminActive ? ' admin-view' : ''}">
   <a class="skip-link" href="#main">Skip to content</a>
   ${iconSprite()}
   <header class="topbar">
@@ -234,7 +250,7 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
         <img src="/assets/img/vx-mark.svg" width="30" height="30" alt="">
         <span class="topbar-brand-text"><strong>VxPanel</strong><span class="mono">v${esc(config.version)}</span></span>
       </a>
-      <nav class="topnav" aria-label="${adminActive ? 'Admin navigation' : 'Main navigation'}">${topnav}</nav>
+      <nav class="topnav${adminActive ? ' topnav--admin' : ''}" aria-label="${adminActive ? 'Admin navigation' : 'Main navigation'}">${topnav}</nav>
       <div class="topbar-right">
         <button class="icon-btn palette-open" type="button" data-palette-open aria-label="Search pages and servers" title="Search (Ctrl+K)">${icon('search')}<kbd class="palette-kbd mono">Ctrl K</kbd></button>
         <span class="pill pill--live"><span class="status-dot" aria-hidden="true"></span><span>Panel online</span></span>
@@ -242,7 +258,7 @@ function renderApp(ctx, { title, kicker, heading, sub = '', active = '', actions
           <span class="avatar avatar--sm" aria-hidden="true">${esc(initials(user.name))}</span>
           <span class="user-chip-text"><strong>${esc(user.name)}</strong><span class="mono">${esc(role.name)}</span></span>
         </a>
-        ${adminActive ? `<a class="topnav-item topnav-back" href="/">${icon('arrow-left')}<span>Back to panel</span></a>` : ''}
+        ${adminActive ? `<a class="topnav-item topnav-back" href="/" aria-label="Back to panel" title="Back to panel">${icon('arrow-left')}<span>Back to panel</span></a>` : ''}
       </div>
     </div>
   </header>
